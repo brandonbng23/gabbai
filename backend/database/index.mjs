@@ -582,6 +582,19 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 return insertAccount({ ...input, shulId: shul.id, role: 'admin' }, passwordHash, tokenHash, expiresAt);
             });
         },
+        joinShul(userId, code) {
+            return transaction(() => {
+                const user = requireRecord(getUser(userId), 'User');
+                if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot join a shul.'), { status: 403 });
+                if (user.shulId !== null)
+                    throw Object.assign(new Error('Your account already belongs to a shul. Reload to see your current membership.'), { status: 409 });
+                const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(code));
+                if (!shul) throw new TypeError('No shul matches that code. Check the code or search for your shul.');
+                db.prepare("UPDATE users SET shul_id = ?, role = 'member', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                    .run(shul.shul_id, user.id);
+                return getUser(user.id);
+            });
+        },
         createShulForUser(userId, shulInput, expectedShulId) {
             return transaction(() => {
                 const user = requireRecord(getUser(userId), 'User');

@@ -70,7 +70,7 @@ function DisbandConfirmation({ shul, onCancel }: { shul: Shul; onCancel: () => v
 export function DisbandShul({ shul, disabled = false }: { shul: Shul; disabled?: boolean }) {
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    const headingId = useId();
+    const headingId = 'disband-shul-heading';
     return <section className="content-panel disband-shul-section" aria-labelledby={headingId}>
         <h2 id={headingId}>Disband shul</h2>
         <p>Permanently delete {shul.name} and its saved data for everyone. All members and administrators will be removed from the shul. Their Gabbai accounts will remain.</p>

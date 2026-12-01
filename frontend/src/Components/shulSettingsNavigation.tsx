@@ -4,6 +4,7 @@ const settingsSections = [
     { id: 'shul-info-heading', label: 'Shul Info' },
     { id: 'schedule-heading', label: 'Schedule' },
     { id: 'notification-settings-heading', label: 'Communication' },
+    { id: 'disband-shul-heading', label: 'Disband Shul' },
 ];
 const managementSections = [
     { id: 'shul-analytics-heading', label: 'Analytics' },

@@ -119,6 +119,16 @@ export function installAuthentication(app, database, { development, preview, fal
         } catch (error) { return failure(error, res, next); }
     });
 
+    app.post('/api/auth/join-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to join a shul.' });
+        if (limited(req, res, 'join-shul', 10)) return;
+        try {
+            validateKeys(req.body, ['shulCode'], 'shul membership');
+            return res.json(database.joinShul(req.sessionUserId, req.body.shulCode));
+        } catch (error) { return failure(error, res, next); }
+    });
+
     app.post('/api/auth/create-shul', (req, res, next) => {
         res.set('Cache-Control', 'no-store');
         if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to register your shul.' });

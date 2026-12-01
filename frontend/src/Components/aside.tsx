@@ -8,9 +8,10 @@ function Aside({ user, collapsed, onToggle }: {
     onToggle: () => void;
 }): React.JSX.Element {
     const role = user?.role;
+    const withoutShul = Boolean(user && !user.shulId);
 
     const items = [
-        {text: "Schedule",
+        {text: withoutShul ? "Find a Shul" : "Schedule",
          icon: (
             <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M224 64C241.7 64 256 78.3 256 96L256 128L384 128L384 96C384 78.3 398.3 64 416 64C433.7 64 448 78.3 448 96L448 128L480 128C515.3 128 544 156.7 544 192L544 480C544 515.3 515.3 544 480 544L160 544C124.7 544 96 515.3 96 480L96 192C96 156.7 124.7 128 160 128L192 128L192 96C192 78.3 206.3 64 224 64zM224 320C206.3 320 192 334.3 192 352L192 416C192 433.7 206.3 448 224 448L288 448C305.7 448 320 433.7 320 416L320 352C320 334.3 305.7 320 288 320L224 320z"/></svg>
          ),
@@ -51,7 +52,7 @@ function Aside({ user, collapsed, onToggle }: {
                     <span className="sidebar-text">Collapse</span>
                 </button>
                 <div className="sidebar-top">
-                        {items.map(i => (
+                        {items.filter(i => !withoutShul || i.link !== '/shul').map(i => (
                             <SidebarItem key={i.text} text={i.text} icon={i.icon} link={i.link} active={i.active} />
                         ))}
                 </div>
@@ -60,7 +61,7 @@ function Aside({ user, collapsed, onToggle }: {
                     <>
                         <div className="divider"></div>
 
-                        {role === "admin" ? <div className="sidebar-item mx-2">
+                        {role === "admin" && user?.shulId ? <div className="sidebar-item mx-2">
                             <a className="icon-link sidebar-bottom-link" href="/shulManagement"
                                 aria-label="Manage Shul" title="Manage Shul"
                                 aria-current={['/shulManagement', '/shulSettings'].includes(window.location.pathname.replace(/\/$/, '')) ? 'page' : undefined}>

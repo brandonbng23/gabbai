@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ShulCodeField } from '../Components/shulCodeField.tsx';
 import type { KeyboardEvent, SubmitEvent } from 'react';
 import { userTitles } from '../../../interfaces/titles.mts';
 import type { User } from '../../../interfaces/user.mts';
+import { ShulRegistrationReview } from '../Components/shulRegistrationReview.tsx';
+import { clearShulRegistrationDraft, loadShulRegistrationDraft, saveShulRegistrationDraft } from '../shulRegistrationDraft.ts';
 
 function authReturnPath(value: string | null): string {
     if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
@@ -14,131 +17,14 @@ function authReturnPath(value: string | null): string {
     } catch { return '/'; }
 }
 
-type ShulMatch = { id: string; name: string; address: string; code: string };
-
-function ShulCodeField() {
-    const [letters, setLetters] = useState(['', '', '', '']);
-    const inputs = useRef<(HTMLInputElement | null)[]>([]);
-    const searchToggle = useRef<HTMLButtonElement>(null);
-    const [searchOpen, setSearchOpen] = useState(false);
-    const [query, setQuery] = useState('');
-    const [matches, setMatches] = useState<ShulMatch[]>([]);
-    const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-    const [selected, setSelected] = useState<ShulMatch | null>(null);
-    const [retry, setRetry] = useState(0);
-
-    useEffect(() => {
-        if (!searchOpen || query.trim().length < 2) return;
-        const controller = new AbortController();
-        const timer = window.setTimeout(async () => {
-            try {
-                const response = await fetch(`/api/shuls/search?${new URLSearchParams({ q: query.trim() })}`, { signal: controller.signal });
-                if (!response.ok) throw new Error('Unable to search for shuls.');
-                const results: ShulMatch[] = await response.json();
-                if (!controller.signal.aborted) {
-                    setMatches(results);
-                    setSearchStatus('ready');
-                }
-            } catch {
-                if (!controller.signal.aborted) setSearchStatus('error');
-            }
-        }, 250);
-        return () => { window.clearTimeout(timer); controller.abort(); };
-    }, [searchOpen, query, retry]);
-
-    function enterCode(value: string, position: number) {
-        const code = value.replace(/[^a-z]/gi, '').toUpperCase().slice(0, 4);
-        if (!code) return;
-        setSelected(null);
-        const start = code.length === 4 ? 0 : position;
-        const next = [...letters];
-        for (let index = start; index < Math.min(start + code.length, 4); index++) next[index] = code[index - start];
-        setLetters(next);
-        inputs.current[Math.min(start + code.length, 3)]?.focus();
-    }
-
-    return <div className="auth-field auth-code-field" role="group" aria-labelledby="auth-code-label" aria-describedby="auth-code-hint">
-        <label id="auth-code-label" htmlFor="auth-shulCode">Shul code</label>
-        <div className="auth-code-slots">
-            {letters.map((letter, index) => <input key={index}
-                ref={input => { inputs.current[index] = input; }}
-                id={index === 0 ? 'auth-shulCode' : `auth-shulCode-${index + 1}`}
-                className={`auth-code-letter${letter ? ' auth-code-letter-filled' : ''}`} value={letter} type="text" inputMode="text"
-                required pattern="[A-Z]" maxLength={4} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-                data-1p-ignore="true" data-lpignore="true" data-bwignore="true"
-                aria-label={`Shul code, letter ${index + 1} of 4`} aria-describedby="auth-code-hint"
-                onFocus={event => event.currentTarget.select()}
-                onChange={event => {
-                    setSelected(null);
-                    if (!event.target.value) setLetters(previous => previous.map((value, at) => at === index ? '' : value));
-                    else enterCode(event.target.value, index);
-                }}
-                onPaste={event => {
-                    event.preventDefault();
-                    enterCode(event.clipboardData.getData('text'), index);
-                }}
-                onKeyDown={event => {
-                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                        event.preventDefault();
-                        inputs.current[Math.max(0, Math.min(3, index + (event.key === 'ArrowLeft' ? -1 : 1)))]?.focus();
-                    } else if (event.key === 'Backspace' && !letter && index > 0) {
-                        event.preventDefault();
-                        setSelected(null);
-                        setLetters(previous => previous.map((value, at) => at === index - 1 ? '' : value));
-                        inputs.current[index - 1]?.focus();
-                    }
-                }} />)}
-        </div>
-        <input type="hidden" name="shulCode" value={letters.join('')} />
-        <span id="auth-code-hint" className="auth-hint">Enter your shul’s four-letter code, or DEMO to try it out.</span>
-        {selected && <span className="auth-shul-selected" role="status">Selected: {selected.name}</span>}
-        <button ref={searchToggle} type="button" className="auth-shul-search-toggle" aria-expanded={searchOpen} aria-controls="auth-shul-search"
-            onClick={() => setSearchOpen(open => !open)}>
-            {searchOpen ? 'Close search' : 'Don’t know your code? Find your shul'}
-        </button>
-        {searchOpen && <div id="auth-shul-search" className="auth-shul-search" onKeyDown={event => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                setSearchOpen(false);
-                searchToggle.current?.focus();
-            }
-        }}>
-            <label htmlFor="auth-shul-query">Search by name or location</label>
-            <input id="auth-shul-query" type="search" placeholder="Shul name or city" value={query} maxLength={100} autoComplete="off"
-                onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
-                onChange={event => {
-                    setQuery(event.target.value);
-                    setMatches([]);
-                    setSearchStatus(event.target.value.trim().length >= 2 ? 'loading' : 'idle');
-                }} />
-            <div className="auth-shul-search-feedback" role="status">
-                {searchStatus === 'idle' && <span>Enter at least two characters to search.</span>}
-                {searchStatus === 'loading' && <>
-                    <span className="visually-hidden">Searching for shuls…</span>
-                    <div className="auth-shul-search-skeleton" aria-hidden="true"><span /><span /></div>
-                </>}
-                {searchStatus === 'ready' && <span>{matches.length ? `${matches.length === 20 ? 'First 20' : matches.length} matching shuls. Select yours below.` : 'No shuls found. Try another name or city.'}</span>}
-                {searchStatus === 'error' && <span>Unable to search. <button type="button" className="auth-shul-search-toggle" onClick={() => {
-                    setSearchStatus('loading');
-                    setRetry(attempt => attempt + 1);
-                }}>Try again</button></span>}
-            </div>
-            {matches.length > 0 && <ul className="auth-shul-results">
-                {matches.map(shul => <li key={shul.id}><button type="button" onClick={() => {
-                    setLetters(shul.code.split(''));
-                    setSelected(shul);
-                    setSearchOpen(false);
-                    inputs.current[3]?.focus();
-                }}><span>{shul.name}</span>{shul.address && <small>{shul.address}</small>}</button></li>)}
-            </ul>}
-        </div>}
-    </div>;
-}
-
 export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     const signup = mode === 'signup';
     const newShul = signup && new URLSearchParams(window.location.search).get('shul') === 'new';
     const existingAccount = newShul && new URLSearchParams(window.location.search).get('account') === 'existing';
+    const reviewingShul = existingAccount && new URLSearchParams(window.location.search).get('step') === 'review';
+    const [shulDraft] = useState(() => {
+        try { return loadShulRegistrationDraft(window.sessionStorage); } catch { return null; }
+    });
     const [account, setAccount] = useState<User | null>(null);
     const currentPath = window.location.pathname + window.location.search;
     const next = authReturnPath(new URLSearchParams(window.location.search).get('next')
@@ -151,11 +37,11 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     const otherUrl = `${signup ? '/signin' : '/signup'}?${new URLSearchParams({ next })}`;
 
     useEffect(() => {
-        if (!existingAccount) return;
+        if (!reviewingShul) return;
         const controller = new AbortController();
         void fetch('/api/me?session=required', { signal: controller.signal }).then(async response => {
             if (response.status === 401) {
-                window.location.replace(`/signin?${new URLSearchParams({ next: '/signup?shul=new&account=existing' })}`);
+                window.location.replace(`/signin?${new URLSearchParams({ next: '/signup?shul=new&account=existing&step=review' })}`);
                 return;
             }
             if (!response.ok) throw new Error('Unable to load your account. Reload to try again.');
@@ -165,7 +51,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
             if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to load your account.');
         });
         return () => controller.abort();
-    }, [existingAccount]);
+    }, [reviewingShul]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -221,23 +107,23 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         if (busy) return;
         const form = new FormData(event.currentTarget);
         const value = (key: string) => String(form.get(key) ?? '');
-        if (existingAccount) {
-            if (!account) return;
-            setBusy(true);
+        const submitter = event.nativeEvent.submitter;
+        if (newShul && (existingAccount || submitter?.getAttribute('value') === 'existing')) {
             setError('');
+            for (const key of ['shulName', 'shulAddress']) {
+                const field = event.currentTarget.querySelector<HTMLInputElement>(`[name="${key}"]`);
+                if (field && !field.reportValidity()) return;
+            }
+            if (!value('shulName').trim()) {
+                setError('Enter your shul’s name.');
+                event.currentTarget.querySelector<HTMLInputElement>('[name="shulName"]')?.focus();
+                return;
+            }
             try {
-                const response = await fetch('/api/auth/create-shul', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ shulName: value('shulName').trim(), shulAddress: value('shulAddress').trim(), currentShulId: account.shulId }),
-                });
-                if (!response.ok) {
-                    const failure = await response.json().catch(() => null);
-                    throw new Error(failure?.error || 'Unable to register your shul. Please try again.');
-                }
-                window.location.assign('/shulSettings');
-            } catch (failure) {
-                setError(failure instanceof Error ? failure.message : 'Unable to register your shul.');
-                setBusy(false);
+                saveShulRegistrationDraft(window.sessionStorage, { shulName: value('shulName'), shulAddress: value('shulAddress') });
+                window.location.assign('/signup?shul=new&account=existing&step=review');
+            } catch {
+                setError('Unable to keep your shul details for sign-in. Allow storage for this site and try again.');
             }
             return;
         }
@@ -257,6 +143,9 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                 const failure = await response.json().catch(() => null);
                 throw new Error(failure?.error || 'Unable to sign in. Please try again.');
             }
+            if (newShul) {
+                try { clearShulRegistrationDraft(window.sessionStorage); } catch { /* Registration has already succeeded. */ }
+            }
             window.location.assign(newShul ? '/shulSettings' : next);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Unable to sign in. Please try again.');
@@ -264,23 +153,27 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         }
     }
 
+    if (reviewingShul) return <ShulRegistrationReview draft={shulDraft} account={account} accountError={error} />;
+
     return <main className="auth-page">
         <a className="auth-brand" href="/">Gabbai</a>
         <section className={`auth-card${signup ? ' auth-card-signup' : ''}`} aria-labelledby="auth-heading">
             <span className="section-eyebrow">WELCOME TO GABBAI</span>
-            <h1 id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign in'}</h1>
-            <p className={newShul ? 'auth-shul-intro' : undefined}>{existingAccount ? 'Add your congregation using your existing Gabbai account. You’ll become its first administrator.'
+            <h1 id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign In'}</h1>
+            <p className={newShul ? 'auth-shul-intro' : undefined}>{existingAccount ? 'Enter your shul details, then review the changes using your existing account.'
                 : newShul ? 'Add your congregation and create your administrator account. You’ll receive a shul code to share with your members.'
                 : signup ? 'Enter your shul code or search for your congregation to get started.' : 'Your shul, readings, and preferences in one place.'}</p>
             <form onSubmit={submit} onKeyDown={navigateFields}>
                 <fieldset disabled={busy}>
-                    <legend className="visually-hidden">{newShul ? 'Register shul and administrator' : signup ? 'Create account' : 'Sign in'}</legend>
+                    <legend className="visually-hidden">{newShul ? 'Register shul and administrator' : signup ? 'Create Account' : 'Sign In'}</legend>
                     {signup && <>
                         {newShul ? <>
-                            <div className="auth-field"><label htmlFor="auth-shulName">Shul name</label><input id="auth-shulName" name="shulName" autoComplete="organization" required maxLength={254} /></div>
-                            <div className="auth-field"><label htmlFor="auth-shulAddress">Shul address <span>(optional)</span></label><input id="auth-shulAddress" name="shulAddress" autoComplete="street-address" maxLength={254} /></div>
-                            <h2 className="auth-section-heading">Your administrator account</h2>
-                            {!existingAccount && <button type="button" className="auth-demo-button auth-existing-account" onClick={() => window.location.assign('/signup?shul=new&account=existing')}>Use my existing account</button>}
+                            <div className="auth-field"><label htmlFor="auth-shulName">Shul name</label><input id="auth-shulName" name="shulName" autoComplete="organization" required maxLength={254} defaultValue={shulDraft?.shulName ?? ''} /></div>
+                            <div className="auth-field"><label htmlFor="auth-shulAddress">Shul address <span>(optional)</span></label><input id="auth-shulAddress" name="shulAddress" autoComplete="street-address" maxLength={254} defaultValue={shulDraft?.shulAddress ?? ''} /></div>
+                            {!existingAccount && <>
+                                <h2 className="auth-section-heading">Your administrator account</h2>
+                                <button type="submit" name="accountAction" value="existing" formNoValidate className="auth-demo-button auth-existing-account">Use My Existing Account</button>
+                            </>}
                         </> : <ShulCodeField />}
                         {!existingAccount && <div className="auth-name-fields">
                             <div className="auth-field"><label htmlFor="auth-title">Title</label>
@@ -294,11 +187,8 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                         </div>}
                     </>}
                     {existingAccount ? <div className="auth-existing-account-details">
-                        {account ? <>
-                            <p className="auth-hint">Signed in as {account.firstName} {account.lastName} ({account.email}). Your profile and password will stay the same.</p>
-                            {account.shulId && <label className="auth-membership-confirmation"><input type="checkbox" required />I understand my account will leave its current shul and become an administrator of this new shul.</label>}
-                        </> : <p className="auth-hint" role="status">Loading your account…</p>}
-                        <a href="/signup?shul=new">Create a new account instead</a>
+                        <p className="auth-hint">You’ll review your shul and any membership changes before confirming. Sign in on the next step if needed.</p>
+                        <a href="/signup?shul=new">Create a New Account Instead</a>
                     </div> : <>
                         <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" autoComplete="username" required maxLength={254} /></div>
                         <div className={signup ? 'auth-pair' : undefined}>
@@ -316,17 +206,17 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                         </div>
                     </>}
                     {error && <p className="auth-error" role="alert">{error}</p>}
-                    <button className="auth-submit" type="submit" disabled={existingAccount && !account}>{busy ? newShul ? 'Registering shul…' : signup ? 'Creating account…' : 'Signing in…' : existingAccount ? 'Register shul' : newShul ? 'Register shul & create account' : signup ? 'Create account' : 'Sign in'}</button>
+                    <button className="auth-submit" type="submit">{busy ? newShul ? 'Registering Shul…' : signup ? 'Creating Account…' : 'Signing In…' : existingAccount ? 'Continue to Review' : newShul ? 'Register Shul & Create Account' : signup ? 'Create Account' : 'Sign In'}</button>
                     {!signup && demoAvailable && <div className="auth-demo-signin">
                         <span>Explore with the demo account</span>
                         <button type="button" className="auth-demo-button" onClick={() => { void signinDemo(); }}>
-                            {demoBusy ? 'Signing in to demo…' : 'Sign in to demo'}
+                            {demoBusy ? 'Signing In to Demo…' : 'Sign In to Demo'}
                         </button>
                     </div>}
                     {busy && <span className="visually-hidden" role="status">{signup ? 'Creating your account' : 'Signing in'}</span>}
                 </fieldset>
             </form>
-            {!newShul && <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign in' : 'Create an account'}</a></p>}
+            {!newShul && <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign In' : 'Create an account'}</a></p>}
         </section>
         <p className="auth-switch auth-shul-registration">{newShul ? 'Joining an existing shul?' : 'Setting up your congregation?'} <a href={newShul ? `/signup?${new URLSearchParams({ next })}` : '/signup?shul=new'}>{newShul ? 'Join your shul' : 'Register your shul'}</a></p>
     </main>;

@@ -10,11 +10,34 @@ import { openDatabase } from '../backend/database/index.mjs';
 import { ensureDemoUser } from '../backend/database/demo.mjs';
 import { hashPassword, verifyPassword } from '../backend/passwords.mjs';
 import { HDate } from '@hebcal/core';
+import { clearShulRegistrationDraft, loadShulRegistrationDraft, saveShulRegistrationDraft } from '../frontend/src/shulRegistrationDraft.ts';
 
 const password = 'Correct horse 2026!';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const cookie = response => response.headers.getSetCookie()[0]?.split(';')[0];
 const json = (body, session, headers = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Cookie: session } : {}), ...headers }, body: JSON.stringify(body) });
+
+test('existing-account shul drafts survive sign-in navigation and editing without persisting credentials', () => {
+    const values = new Map();
+    const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+    const details = { shulName: ' Congregation Example ', shulAddress: ' 123 Main Street ', password, email: 'private@example.com' };
+    saveShulRegistrationDraft(storage, details);
+    assert.deepEqual(loadShulRegistrationDraft(storage), { shulName: 'Congregation Example', shulAddress: '123 Main Street' });
+    assert.ok([...values.values()].every(value => !value.includes(password) && !value.includes(details.email)));
+    saveShulRegistrationDraft(storage, { ...loadShulRegistrationDraft(storage), shulAddress: 'Updated location' });
+    assert.deepEqual(loadShulRegistrationDraft(storage), { shulName: 'Congregation Example', shulAddress: 'Updated location' });
+    clearShulRegistrationDraft(storage);
+    assert.equal(loadShulRegistrationDraft(storage), null);
+});
+
+test('unavailable or invalid shul drafts require entering details rather than creating an empty shul', () => {
+    for (const value of [null, '{', 'null', '{}', JSON.stringify({ shulName: '', shulAddress: '' }),
+        JSON.stringify({ shulName: 'Valid name', shulAddress: 5 }), JSON.stringify({ shulName: 'x'.repeat(255), shulAddress: '' })]) {
+        assert.equal(loadShulRegistrationDraft({ getItem: () => value }), null);
+    }
+    assert.equal(loadShulRegistrationDraft({ getItem: () => { throw new Error('Storage blocked'); } }), null);
+});
+
 async function setup(t, options = {}) {
     const db = openDatabase(':memory:');
     const shul = db.createShul({ name: 'Auth shul', settings: { hebYear: 5788 } });
@@ -283,6 +306,123 @@ test('accounts without a shul can create one, and invalid details never create a
     const response = await request('/api/auth/create-shul', json({ shulName: 'New', currentShulId: null }, session));
     assert.equal(response.status, 201);
     assert.equal((await response.json()).role, 'admin');
+});
+
+test('disbanding requires a real active shul-admin session and explicit confirmation, and preserves accounts', async t => {
+    const { db, actor, shul, request, details } = await setup(t, { fallback: true });
+    const url = `/api/shuls/${shul.id}`;
+    const confirmation = { name: shul.name, acknowledgeDeletion: true };
+    const remove = (body, session, headers) => request(url, { ...json(body, session, headers), method: 'DELETE' });
+    assert.equal((await remove(confirmation)).status, 401, 'Development identity cannot disband a shul');
+    const configured = await request('/api/auth/password', json({ password }));
+    const adminSession = cookie(configured);
+    const registered = await request('/api/auth/register', json(details));
+    const member = await registered.json();
+    const memberSession = cookie(registered);
+    assert.equal((await remove(confirmation, memberSession)).status, 403);
+    const other = db.createShul({ name: 'Unrelated shul', settings: { hebYear: 5788 } });
+    assert.equal((await request(`/api/shuls/${other.id}`, { ...json({ name: other.name, acknowledgeDeletion: true }, adminSession), method: 'DELETE' })).status, 403);
+    assert.equal((await remove(confirmation, adminSession, { Origin: 'https://foreign.example' })).status, 403);
+    for (const body of [{ name: 'Wrong name', acknowledgeDeletion: true }, { name: shul.name },
+        { ...confirmation, acknowledgeDeletion: 'true' }, { ...confirmation, userId: member.id }]) {
+        assert.equal((await remove(body, adminSession)).status, 400);
+        assert.ok(db.getShul(shul.id));
+        assert.equal(db.getUser(actor.id).shulId, shul.id);
+    }
+    db.updateUser(actor.id, { role: 'member' });
+    assert.equal((await remove(confirmation, adminSession)).status, 403, 'Permissions are checked again for existing sessions');
+    db.updateUser(actor.id, { role: 'admin' });
+    const otherAdmin = db.createUser({ shulId: shul.id, firstName: 'Other', lastName: 'Admin', email: 'other-disband@example.com', role: 'admin' });
+    db.updateShulUsers(shul.id, otherAdmin.id, [{ userId: actor.id, previousRole: 'admin', frozen: true, previousFrozen: false }]);
+    assert.equal((await remove(confirmation, adminSession)).status, 403);
+    db.updateShulUsers(shul.id, otherAdmin.id, [{ userId: actor.id, previousRole: 'admin', frozen: false, previousFrozen: true }]);
+    assert.equal((await remove(confirmation, adminSession)).status, 204);
+    assert.equal(db.getShul(shul.id), null);
+    assert.equal((await request(`/api/shuls/${shul.id}`)).status, 404);
+    assert.equal(db.getShulByCode(shul.code), null);
+    for (const [user, session] of [[actor, adminSession], [member, memberSession]]) {
+        const profile = await (await request('/api/me', { headers: { Cookie: session } })).json();
+        assert.equal(profile.id, user.id);
+        assert.equal(profile.shulId, null);
+        assert.equal(profile.role, 'member');
+    }
+    assert.ok(db.getShul(other.id), 'Other shuls are unaffected');
+    const signin = await request('/api/auth/signin', json({ email: actor.email, password }));
+    assert.equal(signin.status, 200, 'Existing passwords continue to work');
+    assert.equal((await signin.json()).id, actor.id);
+});
+
+test('removed users retain personal features, lose shul privileges, and can join another shul with the same account', async t => {
+    const { db, actor, shul, request, details } = await setup(t, { fallback: true });
+    const registered = await request('/api/auth/register', json(details));
+    const member = await registered.json();
+    const session = cookie(registered);
+    db.setUserSettings(member.id, { language: 'he' });
+    const message = db.sendShulMessage(actor.id, shul.id, { subject: 'Welcome', body: 'A saved personal message', recipientIds: [member.id] });
+    db.updateShulUsers(shul.id, actor.id, [{ userId: member.id, previousRole: 'member', role: null }]);
+    const headers = { Cookie: session };
+    assert.equal((await (await request('/api/me', { headers })).json()).shulId, null);
+    for (const path of ['/api/auth/password', '/api/me/guest-readings', '/api/me/starred-readings', '/api/me/messages'])
+        assert.equal((await request(path, { headers })).status, 200, path);
+    assert.equal((await request(`/api/shuls/${shul.id}/users`, { headers })).status, 403);
+    assert.equal((await request(`/api/users/${actor.id}`, { headers })).status, 403);
+    assert.equal((await request('/api/me/messages', json({ subject: 'Unavailable', body: 'No membership' }, session))).status, 403);
+    const thread = await request(`/api/me/messages/${message.id}/thread`, { headers });
+    assert.equal(thread.status, 200);
+    assert.equal((await thread.json()).canReply, false);
+    const updated = await request('/api/me', { ...json({ firstName: 'Updated' }, session), method: 'PATCH' });
+    assert.equal(updated.status, 200);
+    const destination = db.createShul({ name: 'New community', settings: { hebYear: 5788 } });
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: destination.code }))).status, 401);
+    for (const body of [{ shulCode: 'BAD' }, { shulCode: destination.code, role: 'admin' }, { shulCode: destination.code, userId: actor.id }]) {
+        assert.equal((await request('/api/auth/join-shul', json(body, session))).status, 400);
+        assert.equal(db.getUser(member.id).shulId, null);
+    }
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: destination.code }, session, { Origin: 'https://foreign.example' }))).status, 403);
+    const joined = await request('/api/auth/join-shul', json({ shulCode: destination.code.toLowerCase() }, session));
+    assert.equal(joined.status, 200);
+    const profile = await joined.json();
+    assert.equal(profile.id, member.id);
+    assert.equal(profile.shulId, destination.id);
+    assert.equal(profile.role, 'member');
+    assert.equal(profile.firstName, 'Updated');
+    assert.deepEqual(profile.settings, { language: 'he' });
+    assert.equal((await (await request('/api/me', { headers })).json()).shulId, destination.id);
+    assert.equal((await request(`/api/shuls/${destination.id}/users`, { headers })).status, 403, 'Joining never grants admin access');
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: shul.code }, session))).status, 409, 'Join cannot silently replace current membership');
+    const signin = await request('/api/auth/signin', json({ email: details.email, password }));
+    assert.equal(signin.status, 200);
+    assert.equal((await signin.json()).id, member.id);
+});
+
+test('removed guests join as members and frozen detached accounts cannot change membership', async t => {
+    const { db, actor, shul, request, details } = await setup(t, { fallback: true });
+    const registered = await request('/api/auth/register', json(details));
+    const member = await registered.json();
+    const session = cookie(registered);
+    db.updateUser(member.id, { role: 'guest' });
+    db.updateShulUsers(shul.id, actor.id, [{ userId: member.id, previousRole: 'guest', role: null }]);
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: shul.code }, session))).status, 200);
+    assert.equal(db.getUser(member.id).role, 'member');
+    db.updateShulUsers(shul.id, actor.id, [{ userId: member.id, previousRole: 'member', frozen: true, previousFrozen: false }]);
+    db.updateShulUsers(shul.id, actor.id, [{ userId: member.id, previousRole: 'member', role: null }]);
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: shul.code }, session))).status, 403);
+    assert.throws(() => db.joinShul(member.id, shul.code), /Frozen accounts/);
+    assert.equal(db.getUser(member.id).shulId, null);
+});
+
+test('joining shuls rate-limits invalid attempts without changing the account', async t => {
+    const { db, shul, request, details } = await setup(t);
+    const registered = await request('/api/auth/register', json(details));
+    const member = await registered.json();
+    const session = cookie(registered);
+    db.updateUser(member.id, { shulId: null });
+    for (let attempt = 0; attempt < 10; attempt++)
+        assert.equal((await request('/api/auth/join-shul', json({ shulCode: 'BAD' }, session))).status, 400);
+    const limited = await request('/api/auth/join-shul', json({ shulCode: shul.code }, session));
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('retry-after'), '900');
+    assert.equal(db.getUser(member.id).shulId, null);
 });
 
 test('sign-in normalizes email, rotates sessions, rejects bad passwords, and sign-out revokes access', async t => {

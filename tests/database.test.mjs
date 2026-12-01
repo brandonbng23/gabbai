@@ -20,6 +20,84 @@ function setup(t) {
 
 const guest = shulId => ({ shulId, firstName: 'Josh', lastName: 'Cohen', email: 'josh@example.com' });
 
+test('disbanding deletes shul-owned data atomically and preserves accounts and unrelated shuls across reopening', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'gabbai-disband-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const filename = join(directory, 'disband.sqlite');
+    let db = openDatabase(filename);
+    const raw = new DatabaseSync(filename);
+    raw.exec('PRAGMA foreign_keys = ON');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+    function seed(prefix) {
+        const shul = db.createShul({ name: prefix, settings: { hebYear: 5788 } });
+        const admin = db.createUser({ ...guest(shul.id), email: `${prefix}-admin@example.com`, role: 'admin', settings: { language: 'en' } });
+        const member = db.createUser({ ...guest(shul.id), email: `${prefix}-member@example.com` });
+        const visitor = db.createUser({ ...guest(shul.id), email: `${prefix}-guest@example.com`, role: 'guest' });
+        db.setPasswordHash(admin.id, 'preserved-password-hash');
+        db.createSession(admin.id, `${prefix}-token`, Date.now() + 60000);
+        db.setPicture('users', admin.id, png);
+        db.setPicture('shuls', shul.id, png);
+        const message = db.sendShulMessage(admin.id, shul.id, { subject: 'Notice', body: 'Saved conversation', recipientIds: [member.id] });
+        db.replyToMessage(member.id, message.id, { body: 'Saved reply' });
+        const day = '2026-12-01';
+        const reading = [shul.id, day, 'Reading'];
+        raw.prepare('INSERT INTO reading_locks (shul_id, reading_date, reading_name, aliyah, locked) VALUES (?, ?, ?, 1, 1)').run(...reading);
+        raw.prepare('INSERT INTO reading_occasions VALUES (?, ?, ?, ?)').run(...reading, '[]');
+        raw.prepare('INSERT INTO reading_aliyah_counts VALUES (?, ?, ?, 3)').run(...reading);
+        raw.prepare('INSERT INTO reading_readers (shul_id, reading_date, reading_name, aliyah, user_id) VALUES (?, ?, ?, 1, ?)').run(...reading, member.id);
+        raw.prepare('INSERT INTO reading_aliyah_notes VALUES (?, ?, ?, 1, ?)').run(...reading, 'Saved note');
+        raw.prepare('INSERT INTO starred_readings VALUES (?, ?, ?, ?, 1)').run(member.id, ...reading);
+        raw.prepare('INSERT INTO shul_events (id, shul_id, name, date, time, location) VALUES (?, ?, ?, ?, ?, ?)').run(`${prefix}-event`, shul.id, 'Dinner', day, '18:00', 'Hall');
+        raw.prepare('INSERT INTO shul_link_clicks (shul_id, donation_clicks) VALUES (?, 5)').run(shul.id);
+        raw.prepare('INSERT INTO shul_notification_settings (shul_id, instant_admin_user_id) VALUES (?, ?)').run(shul.id, admin.id);
+        raw.prepare('INSERT INTO admin_daily_report_preferences VALUES (?, ?, 1)').run(shul.id, admin.id);
+        raw.prepare('INSERT INTO confirmation_email_quotas VALUES (?, ?, ?, ?, 1)').run(shul.id, 'member', member.id, day);
+        raw.prepare('INSERT INTO notification_roundups VALUES (?, ?, ?, ?)').run(shul.id, admin.id, day, day);
+        raw.prepare('INSERT INTO notification_email_outbox (id, dedupe_key, shul_id, recipient_user_id, message_id, category, subject, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(`${prefix}-email`, `${prefix}-dedupe`, shul.id, member.id, message.id, 'confirmation', 'Subject', 'Body', day);
+        raw.prepare('INSERT INTO shul_message_admin_states (message_id, user_id) VALUES (?, ?)').run(message.id, admin.id);
+        raw.prepare('INSERT INTO message_delivery_expirations VALUES (?, ?, ?, ?)').run(message.id, 'user', member.id, day);
+        return { shul: db.getShul(shul.id), admin, member, visitor, message };
+    }
+    try {
+        const target = seed('Target');
+        const other = seed('Other');
+        const tables = raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name);
+        const snapshot = () => Object.fromEntries(tables.map(table => [table, raw.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+        const before = snapshot();
+        const confirmation = { name: target.shul.name, acknowledgeDeletion: true };
+        raw.exec("CREATE TRIGGER fail_disband BEFORE DELETE ON shuls BEGIN SELECT RAISE(ABORT, 'Deletion failed'); END");
+        assert.throws(() => db.disbandShul(target.shul.id, target.admin.id, confirmation), /Deletion failed/);
+        assert.deepEqual(snapshot(), before, 'Any failure must restore users, messages, notifications and shul data');
+        raw.exec('DROP TRIGGER fail_disband');
+        db.disbandShul(target.shul.id, target.admin.id, confirmation);
+        assert.equal(db.getShul(target.shul.id), null);
+        assert.equal(db.getShulByCode(target.shul.code), null);
+        for (const table of tables.filter(table => raw.prepare(`PRAGMA table_info(${table})`).all().some(column => column.name === 'shul_id'))) {
+            assert.equal(raw.prepare(`SELECT count(*) AS count FROM ${table} WHERE shul_id = ?`).get(target.shul.id).count, 0, table);
+            assert.deepEqual(raw.prepare(`SELECT * FROM ${table} WHERE shul_id = ? ORDER BY rowid`).all(other.shul.id), before[table].filter(row => row.shul_id === other.shul.id), `${table}: other shul is unchanged`);
+        }
+        for (const table of ['message_recipients', 'message_replies', 'shul_message_receipts', 'shul_message_admin_states', 'message_delivery_expirations'])
+            assert.equal(raw.prepare(`SELECT count(*) AS count FROM ${table} WHERE message_id = ?`).get(target.message.id).count, 0, table);
+        assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+        assert.equal(db.claimNotificationEmail(new Date('2026-12-01T18:00:00Z')).id, 'Other-email', 'Only the surviving shul can send queued mail');
+        db.close();
+        db = openDatabase(filename);
+        assert.equal(db.getShul(target.shul.id), null);
+        for (const user of [target.admin, target.member, target.visitor]) {
+            const saved = db.getUser(user.id);
+            assert.equal(saved.shulId, null);
+            assert.equal(saved.role, user.role === 'admin' ? 'member' : user.role);
+            assert.deepEqual(saved.settings, user.settings);
+            assert.deepEqual(saved.assignedReadings, []);
+        }
+        assert.equal(db.getCredentials(target.admin.email).passwordHash, 'preserved-password-hash');
+        assert.equal(db.getSessionUserId('Target-token'), target.admin.id);
+        assert.deepEqual(Buffer.from(db.getPicture('users', target.admin.id).png), png);
+        assert.deepEqual(db.getShul(other.shul.id), other.shul);
+    } finally { raw.close(); db.close(); }
+});
+
 test('Torah service day and time persist, support clearing, and retain their original version', t => {
     const directory = mkdtempSync(join(tmpdir(), 'gabbai-service-time-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
