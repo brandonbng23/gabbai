@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword } from './passwords.mjs';
 import { validateKeys } from './database/settings.mjs';
 import { userTitles } from '../interfaces/titles.mts';
 import { HDate } from '@hebcal/core';
+import { decodePicture } from './pictures.mjs';
 
 const cookieName = 'gabbai_session';
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -117,6 +118,39 @@ export function installAuthentication(app, database, { development, preview, fal
             setCookie(res, token);
             return res.status(201).json(user);
         } catch (error) { return failure(error, res, next); }
+    });
+
+    app.post('/api/shuls/:id/users', async (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        const actor = req.currentUserId ? database.getUser(req.currentUserId) : null;
+        if (!actor) return res.status(401).json({ error: 'Sign in to create a member account.' });
+        if (actor.frozen || actor.role !== 'admin' || actor.shulId !== req.params.id)
+            return res.status(403).json({ error: 'Only this shul’s active administrators can create member accounts.' });
+        if (limited(req, res, 'create-member', 20)) return;
+        try {
+            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone', 'password', 'picture'], 'member account');
+            const { password, picture, ...profile } = req.body;
+            for (const value of Object.values(profile)) {
+                if (typeof value !== 'string' || value.length > 254) throw new TypeError('Enter valid member details.');
+            }
+            for (const key of ['firstName', 'lastName', 'email']) {
+                if (typeof profile[key] !== 'string' || !profile[key].trim()) throw new TypeError('Enter the member’s first name, last name, and email.');
+            }
+            if (profile.title && !userTitles.includes(profile.title)) throw new TypeError('Choose a title from the list.');
+            // Validate the email and picture before performing password derivation.
+            const existing = database.getCredentials(profile.email);
+            if (existing) return res.status(409).json({ error: 'This email already belongs to a profile. Use another email or edit the existing profile.' });
+            const png = picture === undefined ? undefined : decodePicture(picture);
+            const passwordHash = await hashPassword(password);
+            const user = database.createMemberAccount(req.params.id, actor.id, { ...profile, ...(png !== undefined ? { picture: png } : {}) }, passwordHash);
+            const { id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen } = user;
+            return res.status(201).json({ id, firstName, lastName, email, role, title, assignedReadings, frozen,
+                ...(pictureUrl ? { pictureUrl } : {}) });
+        } catch (error) {
+            if (error.message?.includes('UNIQUE constraint failed: users.email'))
+                return res.status(409).json({ error: 'This email already belongs to a profile. Use another email or edit the existing profile.' });
+            return failure(error, res, next);
+        }
     });
 
     app.post('/api/auth/join-shul', (req, res, next) => {

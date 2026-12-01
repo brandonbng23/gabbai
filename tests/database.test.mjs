@@ -20,6 +20,36 @@ function setup(t) {
 
 const guest = shulId => ({ shulId, firstName: 'Josh', lastName: 'Cohen', email: 'josh@example.com' });
 
+test('admin-created member profiles, credentials and pictures commit together without creating a session', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'gabbai-create-member-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const filename = join(directory, 'members.sqlite');
+    const db = openDatabase(filename);
+    const raw = new DatabaseSync(filename);
+    try {
+        const shul = db.createShul({ name: 'Member creation', settings: { hebYear: 5788 } });
+        const admin = db.createUser({ ...guest(shul.id), role: 'admin' });
+        const profile = { firstName: 'New', lastName: 'Member', email: 'new-member@example.com' };
+        raw.exec("CREATE TRIGGER fail_member_password BEFORE INSERT ON user_credentials BEGIN SELECT RAISE(ABORT, 'Credential storage failed'); END");
+        assert.throws(() => db.createMemberAccount(shul.id, admin.id, profile, 'hashed password'), /Credential storage failed/);
+        assert.equal(db.getUserByEmail(profile.email), null);
+        assert.equal(db.listShulUsers(shul.id).length, 1);
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_settings').get().count, 1);
+        raw.exec('DROP TRIGGER fail_member_password');
+        assert.throws(() => db.createMemberAccount(shul.id, admin.id, { ...profile, picture: Buffer.from('invalid') }, 'hashed password'));
+        assert.equal(db.getUserByEmail(profile.email), null, 'A picture failure must roll back the account and its credentials');
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_credentials').get().count, 0);
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+        const member = db.createMemberAccount(shul.id, admin.id, { ...profile, picture: png }, 'hashed password');
+        assert.equal(member.role, 'member');
+        assert.equal(db.getCredentials(profile.email).passwordHash, 'hashed password');
+        assert.deepEqual(Buffer.from(db.getPicture('users', member.id).png), png);
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_sessions').get().count, 0);
+        assert.throws(() => db.createMemberAccount(shul.id, member.id, { ...profile, email: 'forbidden@example.com' }, 'hash'), /Only this shul/);
+        assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+    } finally { raw.close(); db.close(); }
+});
+
 test('disbanding deletes shul-owned data atomically and preserves accounts and unrelated shuls across reopening', t => {
     const directory = mkdtempSync(join(tmpdir(), 'gabbai-disband-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));

@@ -425,6 +425,76 @@ test('joining shuls rate-limits invalid attempts without changing the account', 
     assert.equal(db.getUser(member.id).shulId, null);
 });
 
+test('admins create member logins without replacing their session, and members can change their initial password', async t => {
+    const { db, actor, shul, request } = await setup(t, { fallback: true });
+    const configured = await request('/api/auth/password', json({ password }));
+    const adminSession = cookie(configured);
+    const adminCredentials = db.getCredentials(actor.email);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+    const details = { title: 'Mr.', firstName: ' Created ', lastName: ' Member ', hebrewName: 'Example', phone: '555-0100',
+        email: ' CREATED@EXAMPLE.COM ', password, picture: `data:image/png;base64,${png.toString('base64')}` };
+    const response = await request(`/api/shuls/${shul.id}/users`, json(details, adminSession));
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get('set-cookie'), null, 'Creating a member must not sign the administrator into that account');
+    const created = await response.json();
+    assert.equal(created.role, 'member');
+    assert.equal(created.firstName, 'Created');
+    assert.equal(created.email, 'created@example.com');
+    assert.deepEqual(created.assignedReadings, []);
+    assert.ok(!JSON.stringify(created).includes('password'));
+    assert.equal(db.getUser(created.id).shulId, shul.id);
+    assert.equal(db.getUser(created.id).phone, details.phone);
+    assert.equal(db.getUser(created.id).hebrewName, details.hebrewName);
+    assert.deepEqual(Buffer.from(db.getPicture('users', created.id).png), png);
+    const credentials = db.getCredentials(created.email);
+    assert.notEqual(credentials.passwordHash, password);
+    assert.equal(await verifyPassword(password, credentials.passwordHash), true);
+    assert.equal((await (await request('/api/me', { headers: { Cookie: adminSession } })).json()).id, actor.id);
+    const signed = await request('/api/auth/signin', json({ email: created.email, password }));
+    assert.equal(signed.status, 200);
+    assert.equal((await signed.json()).id, created.id);
+    const memberSession = cookie(signed);
+    assert.equal((await request(`/api/shuls/${shul.id}/users`, { headers: { Cookie: memberSession } })).status, 403);
+    const changed = await request('/api/auth/password', json({ currentPassword: password, password: 'Member chosen password!' }, memberSession));
+    assert.equal(changed.status, 200);
+    assert.equal((await request('/api/auth/signin', json({ email: created.email, password: 'Member chosen password!' }))).status, 200);
+    assert.deepEqual(db.getCredentials(actor.email), adminCredentials);
+});
+
+test('member creation protects existing profiles and credentials, validates fields, and enforces active same-shul admin access', async t => {
+    const { db, actor, shul, request } = await setup(t, { fallback: true });
+    const url = `/api/shuls/${shul.id}/users`;
+    const details = { firstName: 'New', lastName: 'Member', email: 'created@example.com', password };
+    const other = db.createShul({ name: 'Other', settings: { hebYear: 5788 } });
+    assert.equal((await request(`/api/shuls/${other.id}/users`, json(details))).status, 403);
+    assert.equal((await request(url, json(details, undefined, { Origin: 'https://foreign.example' }))).status, 403);
+    for (const invalid of [{ ...details, role: 'admin' }, { ...details, shulId: other.id }, { ...details, password: 'short' },
+        { ...details, password: null }, { ...details, firstName: '' }, { ...details, email: 'invalid' },
+        { ...details, title: 'Unknown title' }, { ...details, picture: 'invalid' }, { ...details, phone: 7 }]) {
+        assert.equal((await request(url, json(invalid))).status, 400);
+        assert.equal(db.getUserByEmail(details.email), null);
+    }
+    for (const [index, role] of ['guest', 'member', 'admin'].entries()) {
+        const existing = db.createUser({ shulId: other.id, firstName: 'Existing', lastName: role, email: `existing-${index}@example.com`, role });
+        if (role !== 'guest') db.setPasswordHash(existing.id, 'original hash');
+        const before = db.getCredentials(existing.email);
+        assert.equal((await request(url, json({ ...details, email: existing.email.toUpperCase() }))).status, 409);
+        assert.deepEqual(db.getUser(existing.id), existing);
+        assert.deepEqual(db.getCredentials(existing.email), before);
+    }
+    for (const role of ['member', 'guest']) {
+        db.updateUser(actor.id, { role });
+        assert.equal((await request(url, json(details))).status, 403);
+    }
+    db.updateUser(actor.id, { role: 'admin' });
+    const otherAdmin = db.createUser({ shulId: shul.id, firstName: 'Other', lastName: 'Admin', email: 'freezer@example.com', role: 'admin' });
+    db.updateShulUsers(shul.id, otherAdmin.id, [{ userId: actor.id, previousRole: 'admin', frozen: true, previousFrozen: false }]);
+    assert.equal((await request(url, json(details))).status, 403);
+    assert.equal(db.getUserByEmail(details.email), null);
+    const anonymous = await setup(t, { production: true });
+    assert.equal((await anonymous.request(`/api/shuls/${anonymous.shul.id}/users`, json(details))).status, 401);
+});
+
 test('sign-in normalizes email, rotates sessions, rejects bad passwords, and sign-out revokes access', async t => {
     const { request, details } = await setup(t, { production: true });
     const registered = await request('/api/auth/register', json(details));

@@ -16,6 +16,7 @@ import type { CountDrafts, ReadingDrafts, OccasionDrafts, ReaderDrafts, NoteDraf
 import { UserCard } from "../Components/userCard.tsx";
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { UserEditor } from '../Components/userEditor.tsx';
+import { MemberCreator } from '../Components/memberCreator.tsx';
 import InfoIcon  from "../Components/infoTip.tsx"
 import NotificationSettings from '../Components/notificationSettings.tsx';
 import { ShulEventsEditor } from '../Components/shulEventsEditor.tsx';
@@ -202,6 +203,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     const serviceTimeChanged = torahServiceDay !== shul.torahServiceDay || torahServiceTime !== shul.torahServiceTime;
     const [saving, setSaving] = useState(false);
     const [pictureBusy, setPictureBusy] = useState(false);
+    const [creatingMember, setCreatingMember] = useState(false);
     const [pictureDraft, setPictureDraft] = useState<string | null | undefined>();
     const picturePreview = pictureDraft === undefined ? shul.pictureUrl : pictureDraft ?? undefined;
     const [activeForm, setActiveForm] = useState<SettingsSection>('info');
@@ -329,7 +331,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     const matchingUsers = searchUsers(sortUsers());
 
 
-    const busy = saving || pictureBusy || restoring !== null;
+    const busy = saving || pictureBusy || creatingMember || restoring !== null;
     const permissionChanges: ShulUserChange[] = [...new Set([...Object.keys(permissionDrafts), ...Object.keys(profileDrafts), ...Object.keys(userPictureDrafts), ...Object.keys(freezeDrafts)])].flatMap(userId => {
         const saved = users.find(user => user.id === userId);
         if (!saved) return [];
@@ -1356,6 +1358,11 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         <div className="settings-section-header">
                             <div><h2 id="permissions-heading">Users &amp; Permissions</h2><p>Guests, members, and administrators of {shul.name}. Frozen accounts can sign in and view the app, but cannot register or make account changes.</p></div>
                         </div>
+                        <MemberCreator key={shul.id} shulId={shul.id} disabled={busy || usersLoading || Boolean(usersError)}
+                            onBusyChange={setCreatingMember} onCreated={user => {
+                                setUsers(previous => [...previous, user]);
+                                setUserSearch('');
+                            }} />
                         <div className="settings-users" aria-busy={usersLoading}>
                             <div className="user-search">
                                 <label htmlFor="user-search">Search Users by Name</label>

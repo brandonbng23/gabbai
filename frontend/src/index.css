@@ -3705,7 +3705,36 @@ input[type="number"] {
 }
 
 .inline-user-editor-heading { margin-bottom: 12px; }
-.inline-user-editor-heading h3 { margin: 0; font-size: 16px; }
+.inline-user-editor-heading h3 { display: block; height: auto; margin: 0; padding: 0; border: 0; color: #f6f5f7; font: 650 16px/1.4 Fustat, sans-serif; }
+.member-creator {
+    min-width: 0;
+    margin: 0 0 24px;
+    padding: clamp(16px, 2.5vw, 24px);
+    border: 1px solid var(--settings-border);
+    border-radius: 12px;
+    background: var(--settings-surface);
+}
+.member-creator-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
+.member-creator-heading h3 { display: block; height: auto; margin: 0 0 6px; padding: 0; border: 0; color: #f6f5f7; font: 650 18px/1.4 Fustat, sans-serif; }
+.member-creator-heading p, .member-create-form .member-login-note { margin: 0; color: var(--settings-muted); font: 400 13px/1.6 Fustat, sans-serif; }
+.member-create-form.inline-user-editor {
+    width: 100%;
+    min-width: 0;
+    margin: 20px 0 0;
+    padding: 20px 0 0;
+    border: 0;
+    border-top: 1px solid var(--settings-border);
+    border-radius: 0;
+    background: transparent;
+}
+.member-create-form .inline-user-editor-heading { margin-bottom: 20px; }
+.member-create-form .member-login-fields { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--settings-border); }
+.member-create-form .account-password-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.member-login-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 12px 0; color: var(--settings-muted); font-size: 12px; }
+.member-login-options label { display: flex; align-items: center; gap: 8px; }
+.member-login-options input { accent-color: #8bc8ff; }
+.member-create-form .submit-btn { margin-top: 16px; }
+.member-creator button:disabled { opacity: .5; cursor: default; }
 .inline-user-editor-footer { margin-top: 10px; color: var(--settings-muted); font-size: 12px; }
 
 .inline-user-editor-body {

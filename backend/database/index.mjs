@@ -324,7 +324,8 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
         db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
         db.prepare('INSERT INTO user_credentials (user_id, password_hash) VALUES (?, ?)').run(id, passwordHash);
-        db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
+        if (tokenHash !== undefined)
+            db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
         return getUser(id);
     }
 
@@ -580,6 +581,18 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const shul = insertShul(shulInput);
                 return insertAccount({ ...input, shulId: shul.id, role: 'admin' }, passwordHash, tokenHash, expiresAt);
+            });
+        },
+        createMemberAccount(shulId, actorId, input, passwordHash) {
+            validateKeys(input, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone', 'picture'], 'member');
+            return transaction(() => {
+                const actor = getUser(actorId);
+                if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+                    throw Object.assign(new Error('Only this shul’s active administrators can create member accounts.'), { status: 403 });
+                if (input.title && !userTitles.includes(input.title)) throw new TypeError('Choose a title from the list.');
+                const user = insertAccount({ ...input, shulId, role: 'member' }, passwordHash);
+                if (input.picture !== undefined && input.picture !== null) writePicture('users', user.id, input.picture);
+                return getUser(user.id);
             });
         },
         joinShul(userId, code) {

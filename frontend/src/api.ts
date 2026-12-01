@@ -313,6 +313,17 @@ export async function getShulUsers(id: string, signal: AbortSignal): Promise<Shu
     return response.json();
 }
 
+export async function createShulMember(shulId: string, profile: UserProfile, password: string, picture?: string): Promise<ShulUser> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(shulId)}/users`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...profile, password, ...(picture ? { picture } : {}) }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to create this member. Your details are still here.');
+    }
+    return response.json();
+}
+
 export interface ShulUserChange {
     userId: string;
     previousRole: ShulUser['role'];
