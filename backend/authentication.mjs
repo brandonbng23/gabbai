@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { hashPassword, verifyPassword } from './passwords.mjs';
 import { validateKeys } from './database/settings.mjs';
 import { userTitles } from '../interfaces/titles.mts';
+import { HDate } from '@hebcal/core';
 
 const cookieName = 'gabbai_session';
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
@@ -89,25 +90,48 @@ export function installAuthentication(app, database, { development, preview, fal
         } catch (error) { return failure(error, res, next); }
     });
 
-    app.post('/api/auth/register', async (req, res, next) => {
+    app.post(['/api/auth/register', '/api/auth/register-shul'], async (req, res, next) => {
         res.set('Cache-Control', 'no-store');
         if (limited(req, res, 'register', 5)) return;
         try {
-            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'phone', 'email', 'password', 'shulCode'], 'registration');
+            const newShul = req.path.replace(/\/$/, '') === '/api/auth/register-shul';
+            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'phone', 'email', 'password',
+                ...(newShul ? ['shulName', 'shulAddress'] : ['shulCode'])], 'registration');
             for (const [key, value] of Object.entries(req.body)) {
                 if (typeof value !== 'string' || value.length > (key === 'password' ? 128 : 254))
                     throw new TypeError('Enter valid registration details.');
             }
             if (!userTitles.includes(req.body.title)) throw new TypeError('Choose a title from the list.');
             // Check profile/code validity before performing the password derivation.
-            if (!database.getShulByCode(req.body.shulCode)) throw new TypeError('No shul matches that code.');
-            const { password, ...profile } = req.body;
+            if (newShul) {
+                if (typeof req.body.shulName !== 'string' || !req.body.shulName.trim()) throw new TypeError('Enter your shul’s name.');
+            } else if (!database.getShulByCode(req.body.shulCode)) throw new TypeError('No shul matches that code.');
+            const { password, shulName, shulAddress, ...profile } = req.body;
             const passwordHash = await hashPassword(password);
             const token = randomBytes(32).toString('hex');
-            const user = database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
+            const user = newShul
+                ? database.createShulAccount(profile, { name: shulName, address: shulAddress ?? '',
+                    settings: { hebYear: new HDate().getFullYear() } }, passwordHash, digest(token), Date.now() + sessionAge)
+                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
             revokePrevious(req);
             setCookie(res, token);
             return res.status(201).json(user);
+        } catch (error) { return failure(error, res, next); }
+    });
+
+    app.post('/api/auth/create-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to register your shul.' });
+        if (limited(req, res, 'register', 5)) return;
+        try {
+            validateKeys(req.body, ['shulName', 'shulAddress', 'currentShulId'], 'shul registration');
+            const { shulName, shulAddress = '', currentShulId } = req.body;
+            if (typeof shulName !== 'string' || !shulName.trim() || shulName.length > 254
+                || typeof shulAddress !== 'string' || shulAddress.length > 254
+                || !(currentShulId === null || typeof currentShulId === 'string'))
+                throw new TypeError('Enter valid shul details.');
+            return res.status(201).json(database.createShulForUser(req.sessionUserId,
+                { name: shulName, address: shulAddress, settings: { hebYear: new HDate().getFullYear() } }, currentShulId));
         } catch (error) { return failure(error, res, next); }
     });
 

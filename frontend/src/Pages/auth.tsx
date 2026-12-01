@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, SubmitEvent } from 'react';
 import { userTitles } from '../../../interfaces/titles.mts';
+import type { User } from '../../../interfaces/user.mts';
 
 function authReturnPath(value: string | null): string {
     if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
     try {
         const path = new URL(value, window.location.origin);
-        if (path.origin !== window.location.origin || ['/signin', '/signup'].includes(path.pathname.replace(/\/$/, ''))) return '/';
+        const shulSetup = path.pathname.replace(/\/$/, '') === '/signup'
+            && path.searchParams.get('shul') === 'new' && path.searchParams.get('account') === 'existing';
+        if (path.origin !== window.location.origin || (!shulSetup && ['/signin', '/signup'].includes(path.pathname.replace(/\/$/, '')))) return '/';
         return path.pathname + path.search + path.hash;
     } catch { return '/'; }
 }
@@ -134,6 +137,9 @@ function ShulCodeField() {
 
 export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     const signup = mode === 'signup';
+    const newShul = signup && new URLSearchParams(window.location.search).get('shul') === 'new';
+    const existingAccount = newShul && new URLSearchParams(window.location.search).get('account') === 'existing';
+    const [account, setAccount] = useState<User | null>(null);
     const currentPath = window.location.pathname + window.location.search;
     const next = authReturnPath(new URLSearchParams(window.location.search).get('next')
         ?? (['/signin', '/signup'].includes(window.location.pathname.replace(/\/$/, '')) ? '/' : currentPath));
@@ -143,6 +149,23 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     const [demoAvailable, setDemoAvailable] = useState(false);
     const [demoBusy, setDemoBusy] = useState(false);
     const otherUrl = `${signup ? '/signin' : '/signup'}?${new URLSearchParams({ next })}`;
+
+    useEffect(() => {
+        if (!existingAccount) return;
+        const controller = new AbortController();
+        void fetch('/api/me?session=required', { signal: controller.signal }).then(async response => {
+            if (response.status === 401) {
+                window.location.replace(`/signin?${new URLSearchParams({ next: '/signup?shul=new&account=existing' })}`);
+                return;
+            }
+            if (!response.ok) throw new Error('Unable to load your account. Reload to try again.');
+            const user: User = await response.json();
+            if (!controller.signal.aborted) setAccount(user);
+        }).catch(failure => {
+            if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to load your account.');
+        });
+        return () => controller.abort();
+    }, [existingAccount]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -198,14 +221,35 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         if (busy) return;
         const form = new FormData(event.currentTarget);
         const value = (key: string) => String(form.get(key) ?? '');
+        if (existingAccount) {
+            if (!account) return;
+            setBusy(true);
+            setError('');
+            try {
+                const response = await fetch('/api/auth/create-shul', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ shulName: value('shulName').trim(), shulAddress: value('shulAddress').trim(), currentShulId: account.shulId }),
+                });
+                if (!response.ok) {
+                    const failure = await response.json().catch(() => null);
+                    throw new Error(failure?.error || 'Unable to register your shul. Please try again.');
+                }
+                window.location.assign('/shulSettings');
+            } catch (failure) {
+                setError(failure instanceof Error ? failure.message : 'Unable to register your shul.');
+                setBusy(false);
+            }
+            return;
+        }
         const password = value('password');
         setError('');
         if (signup && password !== value('confirmPassword')) { setError('Your passwords don’t match.'); return; }
         setBusy(true);
         try {
             const details = signup ? { title: value('title'), firstName: value('firstName').trim(), lastName: value('lastName').trim(),
-                shulCode: value('shulCode').trim().toUpperCase() } : {};
-            const response = await fetch(`/api/auth/${mode === 'signup' ? 'register' : 'signin'}`, {
+                ...(newShul ? { shulName: value('shulName').trim(), shulAddress: value('shulAddress').trim() }
+                    : { shulCode: value('shulCode').trim().toUpperCase() }) } : {};
+            const response = await fetch(`/api/auth/${signup ? newShul ? 'register-shul' : 'register' : 'signin'}`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: value('email').trim(), password, ...details }),
             });
@@ -213,7 +257,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                 const failure = await response.json().catch(() => null);
                 throw new Error(failure?.error || 'Unable to sign in. Please try again.');
             }
-            window.location.assign(next);
+            window.location.assign(newShul ? '/shulSettings' : next);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Unable to sign in. Please try again.');
             setBusy(false);
@@ -224,14 +268,21 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         <a className="auth-brand" href="/">Gabbai</a>
         <section className={`auth-card${signup ? ' auth-card-signup' : ''}`} aria-labelledby="auth-heading">
             <span className="section-eyebrow">WELCOME TO GABBAI</span>
-            <h1 id="auth-heading">{signup ? 'Create your account' : 'Sign in'}</h1>
-            <p>{signup ? 'Enter your shul code or search for your congregation to get started.' : 'Your shul, readings, and preferences in one place.'}</p>
+            <h1 id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign in'}</h1>
+            <p>{existingAccount ? 'Add your congregation using your existing Gabbai account. You’ll become its first administrator.'
+                : newShul ? 'Add your congregation and create your administrator account. You’ll receive a shul code to share with your members.'
+                : signup ? 'Enter your shul code or search for your congregation to get started.' : 'Your shul, readings, and preferences in one place.'}</p>
             <form onSubmit={submit} onKeyDown={navigateFields}>
                 <fieldset disabled={busy}>
-                    <legend className="visually-hidden">{signup ? 'Create account' : 'Sign in'}</legend>
+                    <legend className="visually-hidden">{newShul ? 'Register shul and administrator' : signup ? 'Create account' : 'Sign in'}</legend>
                     {signup && <>
-                        <ShulCodeField />
-                        <div className="auth-name-fields">
+                        {newShul ? <>
+                            <div className="auth-field"><label htmlFor="auth-shulName">Shul name</label><input id="auth-shulName" name="shulName" autoComplete="organization" required maxLength={254} /></div>
+                            <div className="auth-field"><label htmlFor="auth-shulAddress">Shul address <span>(optional)</span></label><input id="auth-shulAddress" name="shulAddress" autoComplete="street-address" maxLength={254} /></div>
+                            <h2 className="auth-section-heading">Your administrator account</h2>
+                            {!existingAccount && <button type="button" className="auth-demo-button auth-existing-account" onClick={() => window.location.assign('/signup?shul=new&account=existing')}>Use my existing account</button>}
+                        </> : <ShulCodeField />}
+                        {!existingAccount && <div className="auth-name-fields">
                             <div className="auth-field"><label htmlFor="auth-title">Title</label>
                                 <select id="auth-title" name="title" autoComplete="honorific-prefix" required defaultValue="">
                                     <option value="" disabled>Select</option>
@@ -240,8 +291,15 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                             </div>
                             <div className="auth-field"><label htmlFor="auth-firstName">First name</label><input id="auth-firstName" name="firstName" autoComplete="given-name" required maxLength={254} /></div>
                             <div className="auth-field"><label htmlFor="auth-lastName">Last name</label><input id="auth-lastName" name="lastName" autoComplete="family-name" required maxLength={254} /></div>
-                        </div>
+                        </div>}
                     </>}
+                    {existingAccount ? <div className="auth-existing-account-details">
+                        {account ? <>
+                            <p className="auth-hint">Signed in as {account.firstName} {account.lastName} ({account.email}). Your profile and password will stay the same.</p>
+                            {account.shulId && <label className="auth-membership-confirmation"><input type="checkbox" required />I understand my account will leave its current shul and become an administrator of this new shul.</label>}
+                        </> : <p className="auth-hint" role="status">Loading your account…</p>}
+                        <a href="/signup?shul=new">Create a new account instead</a>
+                    </div> : <>
                     <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" autoComplete="username" required maxLength={254} /></div>
                     <div className={signup ? 'auth-pair' : undefined}>
                         <div className="auth-field"><label htmlFor="auth-password">Password</label>
@@ -256,8 +314,9 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                         {signup && <span id="auth-password-hint">Use 12–128 characters.</span>}
                         <label><input type="checkbox" checked={showPassword} onChange={event => setShowPassword(event.target.checked)} />Show password</label>
                     </div>
+                    </>}
                     {error && <p className="auth-error" role="alert">{error}</p>}
-                    <button className="auth-submit" type="submit">{busy ? signup ? 'Creating account…' : 'Signing in…' : signup ? 'Create account' : 'Sign in'}</button>
+                    <button className="auth-submit" type="submit" disabled={existingAccount && !account}>{busy ? newShul ? 'Registering shul…' : signup ? 'Creating account…' : 'Signing in…' : existingAccount ? 'Register shul' : newShul ? 'Register shul & create account' : signup ? 'Create account' : 'Sign in'}</button>
                     {!signup && demoAvailable && <div className="auth-demo-signin">
                         <span>Explore with the demo account</span>
                         <button type="button" className="auth-demo-button" onClick={() => { void signinDemo(); }}>
@@ -269,5 +328,6 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
             </form>
             <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign in' : 'Create an account'}</a></p>
         </section>
+        <p className="auth-switch auth-shul-registration">{newShul ? 'Joining an existing shul?' : 'Setting up your congregation?'} <a href={newShul ? `/signup?${new URLSearchParams({ next })}` : '/signup?shul=new'}>{newShul ? 'Join your shul' : 'Register your shul'}</a></p>
     </main>;
 }

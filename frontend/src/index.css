@@ -4974,6 +4974,20 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .auth-card h1 { font-size: 30px; margin: 8px 0; font-weight: 700; }
 .auth-card > p { color: #bdbcc4; margin: 0 0 24px; }
 .auth-card fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.auth-card .auth-section-heading {
+    display: block;
+    height: auto;
+    margin: 28px 0 20px;
+    padding: 24px 0 0;
+    border: 0;
+    border-top: 1px solid #504f52;
+    color: #f6f5f7;
+    font-family: inherit;
+    font-size: clamp(20px, 3vw, 22px);
+    font-weight: 650;
+    line-height: 1.35;
+    text-align: left;
+}
 .auth-field { display: flex; flex-direction: column; min-width: 0; gap: 6px; margin-bottom: 16px; }
 .auth-field label { font-size: 13px; font-weight: 600; }
 .auth-field label span { color: #bdbcc4; font-weight: 400; }
@@ -5015,9 +5029,16 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .auth-demo-button { min-height: 44px; padding: 10px 16px; border: 1px solid #8bc8ff70; border-radius: 8px; background: #15171c; color: #a6d5ff; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
 .auth-demo-button:hover:enabled { border-color: #8bc8ff; background: #18232f; }
 .auth-demo-button:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 3px; }
+.auth-existing-account { width: 100%; margin-bottom: 20px; }
+.auth-existing-account-details { margin-bottom: 20px; }
+.auth-existing-account-details .auth-hint { margin: 0 0 16px; }
+.auth-existing-account-details > a { color: #8bc8ff; font-size: 13px; }
+.auth-membership-confirmation { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; color: #bdbcc4; font-size: 14px; line-height: 1.5; }
+.auth-membership-confirmation input { flex: 0 0 auto; margin-top: 4px; accent-color: #8bc8ff; }
 .auth-card :disabled { opacity: .6; cursor: default; }
 .auth-card .auth-switch { margin: 22px 0 0; text-align: center; font-size: 14px; }
 .auth-switch a { color: #8bc8ff; margin-left: 4px; }
+.auth-shul-registration { margin: 0; color: #bdbcc4; text-align: center; font-size: 14px; }
 .navbar-account-actions { position: relative; display: flex; flex-direction: row; align-items: center; }
 .navbar-account-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 3px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .navbar-account-toggle:hover, .navbar-account-toggle[aria-expanded="true"] { background: #8bc8ff25; }

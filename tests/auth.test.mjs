@@ -9,6 +9,7 @@ import { createApp } from '../backend/app.mjs';
 import { openDatabase } from '../backend/database/index.mjs';
 import { ensureDemoUser } from '../backend/database/demo.mjs';
 import { hashPassword, verifyPassword } from '../backend/passwords.mjs';
+import { HDate } from '@hebcal/core';
 
 const password = 'Correct horse 2026!';
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -169,6 +170,119 @@ test('registration uses shul codes, creates only members, and establishes a priv
     assert.equal(db.listShulUsers(shul.id).length, 1);
     assert.equal((await request('/signin')).status, 200);
     assert.equal((await request('/signup')).status, 200);
+});
+
+test('shul registration creates its first admin, settings, join code and private session together', async t => {
+    const { db, shul: existingShul, request, details } = await setup(t, { production: true });
+    const { shulCode: _code, ...profile } = details;
+    const registration = { ...profile, shulName: ' New Congregation ', shulAddress: ' 123 Main Street ' };
+    const registered = await request('/api/auth/register-shul', json(registration));
+    assert.equal(registered.status, 201);
+    assert.match(registered.headers.get('set-cookie'), /HttpOnly/);
+    assert.match(registered.headers.get('set-cookie'), /Secure/);
+    const admin = await registered.json();
+    assert.equal(admin.role, 'admin');
+    assert.notEqual(admin.shulId, existingShul.id);
+    const shul = db.getShul(admin.shulId);
+    assert.equal(shul.name, 'New Congregation');
+    assert.equal(shul.address, '123 Main Street');
+    assert.match(shul.code, /^[A-Z]{4}$/);
+    assert.notEqual(shul.code, 'DEMO');
+    assert.equal(shul.settings.hebYear, new HDate().getFullYear());
+    assert.equal(db.getInitialShulVersion(shul.id).source, 'creation');
+    const session = cookie(registered);
+    assert.equal((await (await request('/api/me', { headers: { Cookie: session } })).json()).id, admin.id);
+    assert.equal((await request(`/api/shuls/${shul.id}/users`, { headers: { Cookie: session } })).status, 200);
+    assert.equal((await request(`/api/shuls/${existingShul.id}/users`, { headers: { Cookie: session } })).status, 403);
+    const signin = await request('/api/auth/signin', json({ email: profile.email, password }));
+    assert.equal(signin.status, 200);
+    assert.equal((await signin.json()).id, admin.id);
+    const member = await request('/api/auth/register', json({ ...details, email: 'member@example.com', shulCode: shul.code }));
+    assert.equal(member.status, 201);
+    assert.equal((await member.json()).role, 'member');
+    assert.equal(db.listShulUsers(shul.id).length, 2);
+    const duplicate = await request('/api/auth/register-shul', json({ ...registration, shulName: 'Must be rolled back' }));
+    assert.equal(duplicate.status, 409);
+    assert.equal(db.listShuls().length, 2, 'A duplicate email must not leave an orphan shul');
+    assert.equal(db.getUser(admin.id).shulId, shul.id);
+});
+
+test('shul registration validates input, rejects existing-shul claims and cross-site writes, and limits attempts', async t => {
+    const { db, request, details, shul } = await setup(t);
+    const { shulCode: _code, ...profile } = details;
+    const registration = { ...profile, shulName: 'New Congregation' };
+    assert.equal((await request('/api/auth/register-shul', json(registration, undefined, { Origin: 'https://foreign.example' }))).status, 403);
+    for (const invalid of [{ ...registration, shulName: '' }, { ...registration, shulName: null },
+        { ...registration, role: 'admin' }, { ...registration, shulId: shul.id }, { ...registration, password: 'short' }]) {
+        assert.equal((await request('/api/auth/register-shul', json(invalid))).status, 400);
+        assert.equal(db.listShuls().length, 1);
+        assert.equal(db.getUserByEmail(profile.email), null);
+    }
+    assert.equal((await request('/api/auth/register-shul', json(registration))).status, 429);
+});
+
+test('existing members can start a shul with the same account, credentials, preferences and session', async t => {
+    const { db, request, details, shul } = await setup(t);
+    const registered = await request('/api/auth/register', json(details));
+    const original = await registered.json();
+    const session = cookie(registered);
+    db.updateUserSettings(original.id, { language: 'hebrew' });
+    const credentials = db.getCredentials(original.email);
+    const body = { shulName: 'My own shul', shulAddress: 'Brooklyn', currentShulId: shul.id };
+    assert.equal((await request('/api/auth/create-shul', json(body))).status, 401);
+    assert.equal((await request('/api/auth/create-shul', json(body, session, { Origin: 'https://foreign.example' }))).status, 403);
+    assert.equal((await request('/api/auth/create-shul', json({ ...body, userId: original.id }, session))).status, 400);
+    const response = await request('/api/auth/create-shul', json(body, session));
+    assert.equal(response.status, 201);
+    const admin = await response.json();
+    assert.equal(admin.id, original.id);
+    assert.equal(admin.email, original.email);
+    assert.equal(admin.role, 'admin');
+    assert.notEqual(admin.shulId, shul.id);
+    assert.deepEqual(admin.settings, { language: 'hebrew' });
+    assert.deepEqual(db.getCredentials(admin.email), credentials);
+    assert.equal(db.getShul(admin.shulId).name, body.shulName);
+    assert.equal(db.listShulUsers(shul.id).length, 0);
+    assert.equal(db.listShulUsers(admin.shulId).length, 1);
+    assert.equal((await request(`/api/shuls/${admin.shulId}/users`, { headers: { Cookie: session } })).status, 200);
+    assert.equal((await request('/api/auth/create-shul', json(body, session))).status, 409, 'Repeated submissions must not create another shul');
+    assert.equal(db.listShuls().length, 2);
+    const signin = await request('/api/auth/signin', json({ email: admin.email, password }));
+    assert.equal(signin.status, 200);
+    assert.equal((await signin.json()).shulId, admin.shulId);
+});
+
+test('existing-account shul creation requires a real session and keeps the previous shul administered', async t => {
+    const { db, actor, request, shul } = await setup(t, { fallback: true });
+    const body = { shulName: 'Next shul', currentShulId: shul.id };
+    assert.equal((await request('/api/auth/create-shul', json(body))).status, 401, 'Development identity alone is insufficient');
+    const configured = await request('/api/auth/password', json({ password }));
+    const session = cookie(configured);
+    const blocked = await request('/api/auth/create-shul', json(body, session));
+    assert.equal(blocked.status, 409);
+    assert.match((await blocked.json()).error, /another active administrator/);
+    assert.equal(db.listShuls().length, 1);
+    assert.equal(db.getUser(actor.id).shulId, shul.id);
+    db.createUser({ shulId: shul.id, firstName: 'Other', lastName: 'Admin', email: 'other-admin@example.com', role: 'admin' });
+    const response = await request('/api/auth/create-shul', json(body, session));
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).id, actor.id);
+    assert.equal(db.listShulUsers(shul.id).filter(user => user.role === 'admin').length, 1);
+});
+
+test('accounts without a shul can create one, and invalid details never create a shul', async t => {
+    const { db, request, details } = await setup(t);
+    const registered = await request('/api/auth/register', json(details));
+    const user = await registered.json();
+    const session = cookie(registered);
+    db.updateUser(user.id, { shulId: null });
+    for (const body of [{ shulName: '', currentShulId: null }, { shulName: 'New', currentShulId: 7 }, { shulName: 'New' }]) {
+        assert.equal((await request('/api/auth/create-shul', json(body, session))).status, 400);
+        assert.equal(db.listShuls().length, 1);
+    }
+    const response = await request('/api/auth/create-shul', json({ shulName: 'New', currentShulId: null }, session));
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).role, 'admin');
 });
 
 test('sign-in normalizes email, rotates sessions, rejects bad passwords, and sign-out revokes access', async t => {

@@ -302,6 +302,32 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         FROM users u JOIN user_settings p ON p.user_id = u.id LEFT JOIN user_pictures pic ON pic.user_id = u.id`;
     const getShul = id => decodeShul(db.prepare(`${shulQuery} WHERE s.id = ?`).get(id));
     const getUser = id => decodeUser(db.prepare(`${userQuery} WHERE u.id = ?`).get(id));
+    function insertShul(input) {
+        validateKeys(input, [...shulFields, 'settings'], 'shul');
+        const values = shulValues(input);
+        const settings = mergeShulSettings(defaultShulSettings(input.settings?.hebYear), input.settings ?? {});
+        const id = randomUUID();
+        db.prepare(`INSERT INTO shuls (id, name, website_url, donation_url, email, phone, address, torah_service_day, torah_service_time, donation_button_text, donation_headline, donation_message, donation_highlight_enabled, donation_banner_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
+        assignShulCode(db, id);
+        db.prepare('INSERT INTO shul_settings (shul_id, settings_json) VALUES (?, ?)').run(id, JSON.stringify(settings));
+        const info = Object.fromEntries(shulFields.map((key, index) => [key, ['donationHighlightEnabled', 'donationBannerEnabled'].includes(key) ? Boolean(values[index]) : values[index]]));
+        db.prepare(`INSERT INTO shul_initial_versions (shul_id, info_json, settings_json, source)
+            VALUES (?, ?, ?, 'creation')`).run(id, JSON.stringify(info), JSON.stringify(settings));
+        return getShul(id);
+    }
+
+    function insertAccount(input, passwordHash, tokenHash, expiresAt) {
+        const values = userValues(input);
+        const id = randomUUID();
+        db.prepare(`INSERT INTO users (id, shul_id, first_name, last_name, hebrew_name, email, phone, role, title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
+        db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
+        db.prepare('INSERT INTO user_credentials (user_id, password_hash) VALUES (?, ?)').run(id, passwordHash);
+        db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
+        return getUser(id);
+    }
+
     function requireRecord(record, name) {
         if (!record) throw new Error(`${name} not found`);
         return record;
@@ -546,14 +572,29 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(input.shulCode));
                 if (!shul) throw new TypeError('No shul matches that code. Check with your shul administrator.');
-                const values = userValues({ ...input, shulId: shul.shul_id, role: 'member' });
-                const id = randomUUID();
-                db.prepare(`INSERT INTO users (id, shul_id, first_name, last_name, hebrew_name, email, phone, role, title)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
-                db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
-                db.prepare('INSERT INTO user_credentials (user_id, password_hash) VALUES (?, ?)').run(id, passwordHash);
-                db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
-                return getUser(id);
+                return insertAccount({ ...input, shulId: shul.shul_id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+            });
+        },
+        createShulAccount(input, shulInput, passwordHash, tokenHash, expiresAt) {
+            validateKeys(input, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone'], 'registration');
+            return transaction(() => {
+                const shul = insertShul(shulInput);
+                return insertAccount({ ...input, shulId: shul.id, role: 'admin' }, passwordHash, tokenHash, expiresAt);
+            });
+        },
+        createShulForUser(userId, shulInput, expectedShulId) {
+            return transaction(() => {
+                const user = requireRecord(getUser(userId), 'User');
+                if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot register a shul.'), { status: 403 });
+                if (user.shulId !== expectedShulId)
+                    throw Object.assign(new Error('Your shul membership changed. Reload before registering your shul.'), { status: 409 });
+                if (user.shulId && user.role === 'admin'
+                    && !db.prepare("SELECT 1 FROM users WHERE shul_id = ? AND role = 'admin' AND frozen = 0 AND id != ?").get(user.shulId, user.id))
+                    throw Object.assign(new Error('Appoint another active administrator in your current shul before starting a new one.'), { status: 409 });
+                const shul = insertShul(shulInput);
+                db.prepare("UPDATE users SET shul_id = ?, role = 'admin', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                    .run(shul.id, user.id);
+                return getUser(user.id);
             });
         },
         setPasswordHash(userId, passwordHash, session) {
@@ -718,20 +759,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return user ? getShul(user.shulId) : null;
         },
         createShul(input) {
-            validateKeys(input, [...shulFields, 'settings'], 'shul');
-            const values = shulValues(input);
-            const settings = mergeShulSettings(defaultShulSettings(input.settings?.hebYear), input.settings ?? {});
-            const id = randomUUID();
-            return transaction(() => {
-                db.prepare(`INSERT INTO shuls (id, name, website_url, donation_url, email, phone, address, torah_service_day, torah_service_time, donation_button_text, donation_headline, donation_message, donation_highlight_enabled, donation_banner_enabled)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
-                assignShulCode(db, id);
-                db.prepare('INSERT INTO shul_settings (shul_id, settings_json) VALUES (?, ?)').run(id, JSON.stringify(settings));
-                const info = Object.fromEntries(shulFields.map((key, index) => [key, ['donationHighlightEnabled', 'donationBannerEnabled'].includes(key) ? Boolean(values[index]) : values[index]]));
-                db.prepare(`INSERT INTO shul_initial_versions (shul_id, info_json, settings_json, source)
-                    VALUES (?, ?, ?, 'creation')`).run(id, JSON.stringify(info), JSON.stringify(settings));
-                return getShul(id);
-            });
+            return transaction(() => insertShul(input));
         },
         cancelReading(shulId, { dateString, desc, aliyah }, userId) {
             // Match ownership in the DELETE itself so a reassigned slot cannot be removed.
