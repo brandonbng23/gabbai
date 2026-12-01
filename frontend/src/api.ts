@@ -281,6 +281,17 @@ export async function updateShul(id: string, info: Partial<ShulInfo> & { picture
     return response.json();
 }
 
+export async function disbandShul(id: string, name: string): Promise<void> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(id)}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, acknowledgeDeletion: true }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to disband your shul. Please try again.');
+    }
+}
+
 export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(path, { signal });
     if (!response.ok) throw new Error('Unable to load your shul. Please try again.');

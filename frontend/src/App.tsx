@@ -147,8 +147,11 @@ function App() {
                     : <p className="page-message" role="alert">Only signed-in members and administrators can view user profiles.</p>
               )
               : isUserSettingsPage ? (
-                user ? <UserSettings key={user.id} user={user} shul={shul} onSaved={setUser}
-                    onReadingCancelled={handleReadingCancelled} /> : <p className="page-message" role="alert">Sign in to view your preferences.</p>
+                user ? <>
+                    {!user.shulId && new URLSearchParams(window.location.search).get('disbanded') === '1' && <p className="page-message" role="status">Your shul has been disbanded. Your account and preferences are still available. <a href="/signup?shul=new&account=existing">Start a new shul</a></p>}
+                    <UserSettings key={user.id} user={user} shul={shul} onSaved={setUser}
+                        onReadingCancelled={handleReadingCancelled} />
+                </> : <p className="page-message" role="alert">Sign in to view your preferences.</p>
               )
               : error ? <div className="page-message" role="alert">{error} <a href="/schedule">Back to schedule</a></div>
               : !shul ? <p className="page-message">Your account is not associated with a shul. Contact your shul administrator.</p>

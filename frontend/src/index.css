@@ -4393,6 +4393,26 @@ input[type="number"] {
     background: #ffcccc;
 }
 
+.content-panel.disband-shul-section { border: 1px solid #f5b1b155; }
+.disband-shul-section h2 { display: block; height: auto; margin: 0 0 12px; padding: 0; border: 0; color: #f5b1b1; font: 650 22px/1.3 Fustat, sans-serif; }
+.disband-shul-section p { margin: 0 0 12px; color: #dddbe2; font: 400 14px/1.6 Fustat, sans-serif; }
+.disband-shul-button { min-height: 44px; margin-top: 8px; padding: 10px 16px; border: 1px solid #f5b1b180; border-radius: 9px; background: #f5b1b110; color: #f5b1b1; font: 600 14px/1.4 Fustat, sans-serif; cursor: pointer; }
+.disband-shul-button:hover:enabled { background: #f5b1b125; }
+.disband-shul-button:focus-visible { outline: 2px solid #f5b1b1; outline-offset: 3px; }
+.disband-shul-dialog { width: min(640px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.disband-shul-dialog h2 { overflow-wrap: anywhere; }
+.disband-shul-dialog ul { margin: 0 0 16px; padding-left: 22px; color: #dddbe2; font-size: 14px; line-height: 1.6; }
+.disband-shul-dialog li + li { margin-top: 8px; }
+.disband-shul-dialog fieldset { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.disband-shul-dialog label { display: block; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.disband-name-input { display: block; width: 100%; margin: 8px 0 16px; padding: 10px 12px; border: 1px solid #646167; border-radius: 8px; background: #3d3b3f; color: #f6f5f7; font: inherit; }
+.disband-name-input:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 2px; }
+.disband-shul-dialog .disband-acknowledgement { display: flex; align-items: flex-start; gap: 10px; }
+.disband-acknowledgement input { flex: 0 0 auto; margin-top: 4px; accent-color: #f5b1b1; }
+.disband-shul-dialog .disband-error { margin-top: 16px; color: #f5b1b1; }
+.disband-error a { color: #8bc8ff; }
+.disband-shul-section button:disabled { opacity: .5; cursor: default; }
+
 .confirmation-dialog-actions button:focus-visible {
     outline: 2px solid #8bc8ff;
     outline-offset: 3px;
@@ -4973,6 +4993,7 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .auth-card-signup { max-width: 680px; }
 .auth-card h1 { font-size: 30px; margin: 8px 0; font-weight: 700; }
 .auth-card > p { color: #bdbcc4; margin: 0 0 24px; }
+.auth-card > .auth-shul-intro { font-size: 14px; line-height: 1.6; }
 .auth-card fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .auth-card .auth-section-heading {
     display: block;

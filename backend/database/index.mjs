@@ -761,6 +761,28 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         createShul(input) {
             return transaction(() => insertShul(input));
         },
+        disbandShul(shulId, actorId, confirmation) {
+            validateKeys(confirmation, ['name', 'acknowledgeDeletion'], 'disband confirmation');
+            return transaction(() => {
+                const actor = getUser(actorId);
+                if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+                    throw Object.assign(new Error('Only this shul’s active administrators can disband it.'), { status: 403 });
+                const shul = getShul(shulId);
+                if (!shul) throw Object.assign(new Error('Shul not found.'), { status: 404 });
+                if (confirmation.name !== shul.name || confirmation.acknowledgeDeletion !== true)
+                    throw new TypeError('Type the current shul name exactly and confirm that its data will be permanently deleted.');
+
+                // These references do not cascade. Remove them before deleting the shul;
+                // all other shul-owned records and message children cascade automatically.
+                for (const table of ['notification_email_outbox', 'confirmation_email_quotas', 'notification_roundups',
+                    'admin_daily_report_preferences', 'shul_notification_settings', 'messages']) {
+                    db.prepare(`DELETE FROM ${table} WHERE shul_id = ?`).run(shulId);
+                }
+                db.prepare(`UPDATE users SET shul_id = NULL, role = CASE WHEN role = 'admin' THEN 'member' ELSE role END,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE shul_id = ?`).run(shulId);
+                db.prepare('DELETE FROM shuls WHERE id = ?').run(shulId);
+            });
+        },
         cancelReading(shulId, { dateString, desc, aliyah }, userId) {
             // Match ownership in the DELETE itself so a reassigned slot cannot be removed.
             return db.prepare(`DELETE FROM reading_readers

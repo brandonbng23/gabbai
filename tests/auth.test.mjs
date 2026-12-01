@@ -226,7 +226,7 @@ test('existing members can start a shul with the same account, credentials, pref
     const registered = await request('/api/auth/register', json(details));
     const original = await registered.json();
     const session = cookie(registered);
-    db.updateUserSettings(original.id, { language: 'hebrew' });
+    db.setUserSettings(original.id, { language: 'hebrew' });
     const credentials = db.getCredentials(original.email);
     const body = { shulName: 'My own shul', shulAddress: 'Brooklyn', currentShulId: shul.id };
     assert.equal((await request('/api/auth/create-shul', json(body))).status, 401);

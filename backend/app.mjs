@@ -229,6 +229,19 @@ export function createApp(database, {
         return res.json(version);
     });
 
+    app.delete('/api/shuls/:id', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in again before disbanding your shul.' });
+        try {
+            database.disbandShul(req.params.id, req.sessionUserId, req.body);
+            return res.status(204).end();
+        } catch (error) {
+            if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            if (error.status) return res.status(error.status).json({ error: error.message });
+            return next(error);
+        }
+    });
+
     app.patch("/api/shuls/:id", (req, res, next) => {
         res.set("Cache-Control", "no-store");
         const user = req.currentUserId ? app.locals.database.getUser(req.currentUserId) : null;

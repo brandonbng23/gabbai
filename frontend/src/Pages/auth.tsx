@@ -269,7 +269,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         <section className={`auth-card${signup ? ' auth-card-signup' : ''}`} aria-labelledby="auth-heading">
             <span className="section-eyebrow">WELCOME TO GABBAI</span>
             <h1 id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign in'}</h1>
-            <p>{existingAccount ? 'Add your congregation using your existing Gabbai account. You’ll become its first administrator.'
+            <p className={newShul ? 'auth-shul-intro' : undefined}>{existingAccount ? 'Add your congregation using your existing Gabbai account. You’ll become its first administrator.'
                 : newShul ? 'Add your congregation and create your administrator account. You’ll receive a shul code to share with your members.'
                 : signup ? 'Enter your shul code or search for your congregation to get started.' : 'Your shul, readings, and preferences in one place.'}</p>
             <form onSubmit={submit} onKeyDown={navigateFields}>
@@ -300,20 +300,20 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                         </> : <p className="auth-hint" role="status">Loading your account…</p>}
                         <a href="/signup?shul=new">Create a new account instead</a>
                     </div> : <>
-                    <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" autoComplete="username" required maxLength={254} /></div>
-                    <div className={signup ? 'auth-pair' : undefined}>
-                        <div className="auth-field"><label htmlFor="auth-password">Password</label>
-                            <input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
-                                required minLength={signup ? 12 : 1} maxLength={128} aria-describedby={signup ? 'auth-password-hint' : undefined} />
+                        <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" autoComplete="username" required maxLength={254} /></div>
+                        <div className={signup ? 'auth-pair' : undefined}>
+                            <div className="auth-field"><label htmlFor="auth-password">Password</label>
+                                <input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
+                                    required minLength={signup ? 12 : 1} maxLength={128} aria-describedby={signup ? 'auth-password-hint' : undefined} />
+                            </div>
+                            {signup && <div className="auth-field"><label htmlFor="auth-confirmPassword">Confirm password</label>
+                                <input id="auth-confirmPassword" name="confirmPassword" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={12} maxLength={128} />
+                            </div>}
                         </div>
-                        {signup && <div className="auth-field"><label htmlFor="auth-confirmPassword">Confirm password</label>
-                            <input id="auth-confirmPassword" name="confirmPassword" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={12} maxLength={128} />
-                        </div>}
-                    </div>
-                    <div className="auth-password-options">
-                        {signup && <span id="auth-password-hint">Use 12–128 characters.</span>}
-                        <label><input type="checkbox" checked={showPassword} onChange={event => setShowPassword(event.target.checked)} />Show password</label>
-                    </div>
+                        <div className="auth-password-options">
+                            {signup && <span id="auth-password-hint">Use 12–128 characters.</span>}
+                            <label><input type="checkbox" checked={showPassword} onChange={event => setShowPassword(event.target.checked)} />Show password</label>
+                        </div>
                     </>}
                     {error && <p className="auth-error" role="alert">{error}</p>}
                     <button className="auth-submit" type="submit" disabled={existingAccount && !account}>{busy ? newShul ? 'Registering shul…' : signup ? 'Creating account…' : 'Signing in…' : existingAccount ? 'Register shul' : newShul ? 'Register shul & create account' : signup ? 'Create account' : 'Sign in'}</button>
@@ -326,7 +326,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                     {busy && <span className="visually-hidden" role="status">{signup ? 'Creating your account' : 'Signing in'}</span>}
                 </fieldset>
             </form>
-            <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign in' : 'Create an account'}</a></p>
+            {!newShul && <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign in' : 'Create an account'}</a></p>}
         </section>
         <p className="auth-switch auth-shul-registration">{newShul ? 'Joining an existing shul?' : 'Setting up your congregation?'} <a href={newShul ? `/signup?${new URLSearchParams({ next })}` : '/signup?shul=new'}>{newShul ? 'Join your shul' : 'Register your shul'}</a></p>
     </main>;

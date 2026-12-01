@@ -22,6 +22,7 @@ import { ShulEventsEditor } from '../Components/shulEventsEditor.tsx';
 import { ShulAnalytics } from '../Components/shulAnalytics.tsx';
 import type { ShulEvent } from '../../../interfaces/shulEvent.mts';
 import ShulSettingsNavigation from '../Components/shulSettingsNavigation.tsx';
+import { DisbandShul } from '../Components/disbandShul.tsx';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
 
 type SettingsSection = 'info' | 'schedule' | 'readings' | 'permissions';
@@ -1511,6 +1512,9 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                     <ShulEventsEditor linkAnalytics={linkAnalytics} shulId={shul.id} events={events} loading={eventsLoading} error={eventsError}
                         onChanged={onEventsChanged} onRetry={onEventsRetry} />
                     <ShulDonationsEditor key={shul.id} shul={shul} onSaved={onSaved} />
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
+                        <DisbandShul key={shul.id} shul={shul} disabled={busy} />
                     </div>
                 </div>
             </main>
