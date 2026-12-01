@@ -4859,6 +4859,7 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 }
 
 .account-page .skeleton-state,
+.my-shul-page .skeleton-state,
 .skeleton-state.account-page {
     --skeleton-base: #45464a;
     --skeleton-shine: #56585d;
@@ -4902,18 +4903,41 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .skeleton-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 28px; }
 .skeleton-field { min-width: 0; display: grid; gap: 10px; }
 .skeleton-form { display: grid; gap: 28px; }
+.skeleton-card-content { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.skeleton-highlights > .skeleton-title { margin-bottom: 14px; }
+.skeleton-highlight-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.skeleton-highlight-grid > div { min-height: 180px; }
+.skeleton-admin-switch { display: flex; gap: 6px; width: min(100%, 420px); margin-bottom: 20px; }
+.skeleton-admin-switch > span { flex: 1; min-width: 0; }
+.skeleton-admin-navigation { display: flex; gap: 8px; padding: 8px; margin: 0 auto 24px; width: 98.5%; border: 1px solid #ffffff12; border-radius: 12px; }
+.skeleton-admin-navigation > span { flex: 1; min-width: 0; }
+.skeleton-panel-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+.skeleton-form .analytics-metrics, .skeleton-form .analytics-detail-grid, .skeleton-form .analytics-month-comparison { margin: 0; }
+.skeleton-comparison-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--settings-border); }
+.skeleton-change-log { height: 80px; }
+.skeleton-textarea { height: 110px; }
+.skeleton-toggle { height: 22px; border-radius: 20px; }
+.skeleton-registration { display: grid; gap: 24px; }
+.skeleton-registration .skeleton-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.skeleton-profile-summary { display: flex; align-items: center; gap: 12px; }
+.skeleton-profile-summary > .skeleton-avatar-small { height: 48px; border-radius: 50%; }
+.skeleton-donation-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 6px; background: #8bc8ff12; }
+.skeleton-donation-banner > div { flex: 1 1 240px; }
+.skeleton-donation-banner > .skeleton-input { max-width: 100%; }
 .skeleton-list { display: grid; gap: 12px; }
 .skeleton-list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
 .skeleton-list-row .skeleton-block:not(.skeleton-avatar) { flex-shrink: 1; min-width: 0; }
 .skeleton-reading { padding: 24px; gap: 16px; }
 .skeleton-filter { flex-direction: row; align-items: center; padding: 20px; }
-.skeleton-light-cards { display: grid; gap: 20px; }
-.skeleton-light-cards .registration-details { margin: 0; display: grid; gap: 24px; }
 .skeleton-state-readings .skeleton-list-row { border-bottom: 1px solid var(--settings-border, #dedfe2); }
 
 @keyframes skeleton-shimmer {
     from { background-position: 100% 0; }
     to { background-position: -100% 0; }
+}
+
+@media (max-width: 620px) {
+    .skeleton-registration .skeleton-details { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 1000px) {

@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './loadingSkeleton.tsx';
 import type { LinkAnalyticsState } from '../shulLinkAnalytics.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -74,7 +75,7 @@ export function ShulEventsEditor({ shulId, events, loading, error, onRetry, onCh
                 reset(); setFeedback(null); showEditor();
             }}>Add event</button>
         </div>
-        {loading && <div className="event-feedback" role="status">Loading events…</div>}
+        {loading && <LoadingSkeleton variant="events" />}
         {error && <div className="event-feedback" role="alert">{error} <button type="button" onClick={onRetry}>Try again</button></div>}
         {!loading && !error && <>
             {events.length === 0 && <div className="event-feedback">No featured events yet. Add your first event below.</div>}

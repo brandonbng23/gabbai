@@ -31,6 +31,7 @@ export default function SchedulePage({ firstName, shulId, donationUrl, donationS
             onSelectReading={reading => schedule.current?.revealReading(reading)} />
 
         <div id="full-schedule" className="schedule-content" tabIndex={-1} aria-label="Full schedule">
+        {loading && <LoadingSkeleton variant="highlights" />}
         {!loading && !error && <ScheduleHighlights readings={readings} saved={significantParshiyot} shulId={shulId} donationUrl={donationUrl} donationSettings={donationSettings}
             events={events} eventsLoading={eventsLoading} eventsError={eventsError} signedIn={Boolean(currentUserId)}
             onSelect={reading => schedule.current?.revealReading(reading)} />}

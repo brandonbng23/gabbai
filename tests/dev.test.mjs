@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,10 +60,22 @@ test('combined startup proxies saved profiles and stops both servers', { timeout
         assert.equal((await fetch(`${base}${path}`)).status, 200, `The ${path} interface must load`);
     }
     const repoPath = fileURLToPath(new URL('../', import.meta.url));
-    for (const path of ['.env', 'data/gabbai.dev.sqlite', 'backend/app.mjs']) {
-        const response = await fetch(`${base}/@fs/${repoPath}${path}`);
-        assert.ok(response.status === 403 || response.status === 404, `${path} must not be served by Vite`);
+    // Use existing files inside the allowed frontend root to exercise fs.deny.
+    // Missing files can fall back to index.html with status 200 in a clean checkout.
+    const frontendPath = fileURLToPath(new URL('../frontend/', import.meta.url));
+    const restrictedDirectory = mkdtempSync(join(frontendPath, '.dev-test-'));
+    t.after(() => rmSync(restrictedDirectory, { recursive: true, force: true }));
+    mkdirSync(join(restrictedDirectory, 'backend'));
+    for (const path of ['.env', '.env.local', 'dev.sqlite', 'dev.sqlite-wal', 'backend/app.mjs']) {
+        const filename = join(restrictedDirectory, path);
+        writeFileSync(filename, 'restricted dev-test fixture');
+        for (const url of [`/@fs/${filename}`, `/${filename.slice(frontendPath.length)}`]) {
+            const response = await fetch(`${base}${url}`);
+            assert.equal(response.status, 403, `${path} must not be served by Vite via ${url}`);
+        }
     }
+    assert.equal((await fetch(`${base}/@fs/${repoPath}backend/app.mjs`)).status, 403,
+        'Backend source outside the frontend root must not be served by Vite');
     const sharedModule = await fetch(`${base}/@fs/${repoPath}interfaces/titles.mts`);
     assert.equal(sharedModule.status, 200, 'The frontend must still load shared interface modules');
     const rebound = await new Promise((resolve, reject) => {

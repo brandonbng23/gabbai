@@ -162,7 +162,7 @@ export default function AliyahRegistration({ shulId, donationUrl, donationSettin
                     <a className="registration-back" href={backUrl}>← Return to schedule</a>
                 </section>
             ) : loading ? (
-                <LoadingSkeleton variant="registration" />
+                <LoadingSkeleton variant="registration" guestRegistration={!useProfile} showDonation={Boolean(donationLink) && donationSettings?.donationBannerEnabled !== false} />
             ) : error ? (
                 <p role="alert">{error}</p>
             ) : !validSelection || !parsha ? (

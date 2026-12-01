@@ -1,12 +1,12 @@
-type SkeletonVariant = 'quick-start' | 'schedule' | 'profile' | 'settings' | 'user-settings' | 'user-readings' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients';
+type SkeletonVariant = 'quick-start' | 'highlights' | 'events' | 'schedule' | 'profile' | 'settings' | 'shul-management' | 'user-settings' | 'user-readings' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients';
 
 function Block({ width = '100%', className = '' }: { width?: string; className?: string }) {
     return <span className={`skeleton-block ${className}`} style={{ width }} />;
 }
 
-function Details() {
+function Details({ count = 6 }: { count?: number }) {
     return <div className="skeleton-details">
-        {Array.from({ length: 6 }, (_, index) => <div className="skeleton-field" key={index}>
+        {Array.from({ length: count }, (_, index) => <div className="skeleton-field" key={index}>
             <Block width="35%" className="skeleton-label" /><Block width={index % 2 ? '70%' : '85%'} />
         </div>)}
     </div>;
@@ -74,6 +74,66 @@ function UpcomingReadings() {
     </div>;
 }
 
+function Highlights() {
+    return <div className="schedule-highlights skeleton-highlights">
+        <Block width="120px" className="skeleton-title" />
+        <div className="skeleton-highlight-grid">{Array.from({ length: 3 }, (_, index) => <div className="shul-event-card skeleton-card-content" key={index}>
+            <Block width="40%" className="skeleton-label" /><Block width="75%" className="skeleton-title" />
+            <Block width="95%" /><Block width="85%" /><Block width="120px" className="skeleton-reading-tag" />
+        </div>)}</div>
+    </div>;
+}
+
+function Events() {
+    return <div className="my-shul-events-grid">{Array.from({ length: 2 }, (_, index) => <div className="shul-event-card skeleton-card-content" key={index}>
+        <Block width="70px" className="skeleton-label" /><Block width="65%" className="skeleton-title" />
+        <Block width="70%" /><Block width="55%" /><Block width="90%" /><Block width="100px" />
+    </div>)}</div>;
+}
+
+function FormPanel({ fields = 6 }: { fields?: number }) {
+    return <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" />
+        <Details count={fields} /><Block className="skeleton-change-log" /><Block width="150px" className="skeleton-input" />
+    </div>;
+}
+
+function DonationBanner() {
+    return <div className="skeleton-donation-banner"><div className="skeleton-card-content">
+        <Block width="180px" /><Block width="95%" /><Block width="80%" />
+    </div><Block width="130px" className="skeleton-input" /></div>;
+}
+
+function Administration({ management }: { management: boolean }) {
+    return <div className="account-page-content">
+        <div className="skeleton-admin-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div>
+        <div className="skeleton-admin-navigation">{Array.from({ length: management ? 5 : 3 }, (_, index) => <Block className="skeleton-input" key={index} />)}</div>
+        <div className="account-page-sections">
+            {management ? <>
+                <div className="content-panel skeleton-form">
+                    <div className="skeleton-panel-heading"><Block width="180px" className="skeleton-title" /><Block width="140px" className="skeleton-input" /></div>
+                    <dl className="analytics-metrics">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}>
+                        <Block width="75%" className="skeleton-label" /><Block width="60px" className="skeleton-title" /><Block width="90%" className="skeleton-label" />
+                    </div>)}</dl>
+                    <div className="analytics-detail-grid">{Array.from({ length: 2 }, (_, index) => <div className="skeleton-card-content" key={index}>
+                        <Block width="65%" />{Array.from({ length: 5 }, (_, row) => <div className="skeleton-list-row" key={row}><Block width="25%" /><Block width="60%" /></div>)}
+                    </div>)}</div>
+                    <Block width="240px" /><Details count={3} />
+                    <div className="analytics-month-comparison skeleton-card-content"><Block width="240px" className="skeleton-title" />
+                        {Array.from({ length: 7 }, (_, index) => <div className="skeleton-comparison-row" key={index}>{Array.from({ length: 4 }, (_, cell) => <Block key={cell} />)}</div>)}
+                    </div>
+                    <Block width="140px" /><Details count={4} /><Block width="200px" /><Details count={3} />
+                </div>
+                <FormPanel fields={3} /><FormPanel fields={6} />
+                <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Events /><Details count={6} /><Block className="skeleton-change-log" /></div>
+                <div className="content-panel skeleton-form"><Block width="140px" className="skeleton-title" /><Details count={2} /><Block className="skeleton-textarea" />
+                    <Block width="38px" className="skeleton-toggle" /><div className="donation-highlight-preview"><div className="shul-event-card skeleton-card-content"><Block width="80%" /><Block /><Block width="90%" /></div></div>
+                    <Block width="38px" className="skeleton-toggle" /><DonationBanner /><Block className="skeleton-change-log" />
+                </div>
+            </> : <><Profile /><FormPanel /><FormPanel /><FormPanel fields={4} /></>}
+        </div>
+    </div>;
+}
+
 function ShulInformation() {
     return <>
         <header className="my-shul-header">
@@ -83,6 +143,7 @@ function ShulInformation() {
             </div>
             <Block width="200px" className="skeleton-input" />
         </header>
+        <section className="my-shul-events skeleton-card-content"><Block width="200px" className="skeleton-title" /><Events /></section>
         <div className="my-shul-sections">
             {Array.from({ length: 2 }, (_, index) => <section className="my-shul-card" key={index}>
                 <h2><Block width="180px" /></h2>
@@ -95,7 +156,7 @@ function ShulInformation() {
     </>;
 }
 
-export function LoadingSkeleton({ variant = 'schedule', page = false }: { variant?: SkeletonVariant; page?: boolean }) {
+export function LoadingSkeleton({ variant = 'schedule', page = false, showDonation = false, guestRegistration = false }: { variant?: SkeletonVariant; page?: boolean; showDonation?: boolean; guestRegistration?: boolean }) {
     if (page && variant === 'schedule') return <main className="schedule-page skeleton-state" role="status" aria-label="Loading schedule" aria-busy="true">
         <span className="visually-hidden">Loading schedule…</span>
         <div className="quick-start" aria-hidden="true">
@@ -104,7 +165,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false }: { varian
             <div className="quick-start-upcoming"><UpcomingReadings /></div>
             <div className="quick-start-reveal"><Block width="140px" className="skeleton-label" /></div>
         </div>
-        <div className="schedule-content" aria-hidden="true"><LoadingSkeleton variant="schedule" /></div>
+        <div className="schedule-content" aria-hidden="true"><Highlights /><LoadingSkeleton variant="schedule" /></div>
     </main>;
     if (page && variant === 'messages') return <main className="messages-page skeleton-state" role="status" aria-label="Loading messages" aria-busy="true">
         <span className="visually-hidden">Loading messages…</span>
@@ -117,9 +178,9 @@ export function LoadingSkeleton({ variant = 'schedule', page = false }: { varian
             <section className="message-view"><LoadingSkeleton variant="message-view" /></section>
         </div>
     </main>;
-    const label = ({ 'quick-start': 'upcoming readings', schedule: 'schedule', profile: 'user profile', settings: 'settings', 'user-settings': 'user settings', 'user-readings': 'user readings', shul: 'shul information',
+    const label = ({ 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', shul: 'shul information',
         registration: 'registration details', users: 'shul users', readings: 'readings', messages: 'messages', 'message-view': 'message', 'message-thread': 'conversation', 'message-recipients': 'recipients' })[variant];
-    const settingsPage = page && ['profile', 'settings', 'user-settings', 'user-readings'].includes(variant);
+    const settingsPage = page && ['profile', 'settings', 'shul-management', 'user-settings', 'user-readings'].includes(variant);
     return <div className={`skeleton-state skeleton-state-${variant}${settingsPage ? ' account-page' : ''}${variant === 'shul' ? ' my-shul-page' : ''}`}
         role="status" aria-label={`Loading ${label}`} aria-busy="true">
         <span className="visually-hidden">Loading {label}…</span>
@@ -127,7 +188,9 @@ export function LoadingSkeleton({ variant = 'schedule', page = false }: { varian
             {page && variant !== 'shul' && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
                 <Block width="180px" className="skeleton-title" />
             </div>}
-            {variant === 'shul' ? <ShulInformation /> : variant === 'quick-start' ? <UpcomingReadings /> : variant === 'messages' ? <div className="skeleton-message-list">
+            {variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
+                : variant === 'settings' || variant === 'shul-management' ? <Administration management={variant === 'shul-management'} />
+                : variant === 'quick-start' ? <UpcomingReadings /> : variant === 'messages' ? <div className="skeleton-message-list">
                 {Array.from({ length: 6 }, (_, index) => <div className="msg-card skeleton-message-card" key={index}>
                     <div className="skeleton-message-sender"><Block width="6.5px" className="skeleton-message-dot" /><Block width="30px" className="skeleton-message-avatar" /><Block width={index % 2 ? '42%' : '58%'} /></div>
                     <div className="skeleton-message-info"><Block width={index % 2 ? '80%' : '65%'} /><Block width="40%" className="skeleton-label" /></div>
@@ -155,24 +218,23 @@ export function LoadingSkeleton({ variant = 'schedule', page = false }: { varian
                         {Array.from({ length: 4 }, (_, index) => <ReadingCardPlaceholder key={index} />)}
                     </div>
                 </div>
-            </div> : variant === 'profile' || variant === 'settings' || variant === 'user-settings' ? <div className="account-page-content">
+            </div> : variant === 'profile' || variant === 'user-settings' ? <div className="account-page-content">
                 <div className="account-page-sections">
                     <Profile />
-                    {variant !== 'settings' && <ReadingStats />}
-                    {(variant === 'settings' || variant === 'user-settings') && <div className="content-panel skeleton-form">
-                        <Block width="35%" className="skeleton-title" />
-                        <Details />
-                        <Block width="140px" className="skeleton-input" />
-                    </div>}
+                    {variant === 'profile' ? <ReadingStats /> : <><FormPanel /><FormPanel fields={3} /><FormPanel fields={2} /></>}
                 </div>
             </div> : variant === 'users' || variant === 'readings' ? <div className="skeleton-list">
                 {Array.from({ length: 4 }, (_, index) => <div className="skeleton-list-row" key={index}>
                     {variant === 'users' && <Block className="skeleton-avatar skeleton-avatar-small" width="32px" />}
                     <Block width="30%" /><Block width="25%" /><Block width="15%" />
                 </div>)}
-            </div> : variant === 'registration' ? <div className="skeleton-light-cards">
-                <div className="registration-details"><Block width="35%" className="skeleton-title" /><Details /></div>
-                <div className="registration-details"><Details /></div>
+            </div> : variant === 'registration' ? <div className="skeleton-registration">
+                <Block width="min(100%, 600px)" className="skeleton-input" />
+                <div className="registration-details"><Block width="150px" /><Details count={4} /></div>
+                <div className="registration-details">{guestRegistration ? <Details count={5} /> : <div className="skeleton-profile-summary"><Block width="48px" className="skeleton-avatar-small" /><div className="skeleton-card-content"><Block width="160px" /><Block width="220px" /></div></div>}</div>
+                <div className="skeleton-card-content"><Block width="150px" /><Block width="270px" /><Block width="220px" className="skeleton-label" /></div>
+                {showDonation && <DonationBanner />}
+                <div className="registration-actions"><Block width="260px" /><Block width="190px" className="skeleton-input" /></div>
             </div> : <div className="schedule">
                 <div className="filterBar skeleton-filter"><Block width="35%" className="skeleton-input" /><Block width="25%" className="skeleton-input" /></div>
                 <div className="parshiyot">

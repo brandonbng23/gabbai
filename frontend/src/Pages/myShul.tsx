@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import type { Shul } from '../api.js';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
@@ -32,7 +33,7 @@ export default function MyShul({ shul, events, eventsLoading, eventsError }: { s
             </header>
             <section className="my-shul-events" aria-labelledby="my-shul-events-heading">
                 <h2 id="my-shul-events-heading">Upcoming events</h2>
-                {eventsLoading ? <div className="event-feedback" role="status">Loading events…</div>
+                {eventsLoading ? <LoadingSkeleton variant="events" />
                     : eventsError ? <div className="event-feedback" role="alert">{eventsError}</div>
                     : events.some(event => event.date >= localToday()) ? <div className="my-shul-events-grid">
                         {events.filter(event => event.date >= localToday()).map(event => <EventCard key={event.id} event={event} />)}
