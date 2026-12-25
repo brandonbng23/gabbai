@@ -96,7 +96,7 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                     {ownReadings && view === 'starred' && <p className="user-readings-filter-note">Your private short list. A starred reading is not reserved or registered in your name and is not an upcoming or completed reading.</p>}
                     {ownReadings && view === 'guest' && <p className="user-readings-filter-note">Bookings made while signed in using the guest form. These do not count toward your activity or statistics.</p>}
                     <p className="user-readings-notice" role="status">{notice}</p>
-                    {ownReadings && view === 'starred' && !starredReadings && !starError ? <p role="status">Loading starred readings…</p>
+                    {ownReadings && view === 'starred' && !starredReadings && !starError ? <LoadingSkeleton variant="reading-cards" />
                     : ownReadings && view === 'starred' && starError ? null
                     : visible.length > 0 ? <div className="user-readings-list">
                         {visible.map(reading => <ReadingCard key={`${'shulId' in reading ? reading.shulId : 'profile'}-${reading.dateString}-${reading.desc}-${reading.aliyah}`}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LoadingSkeleton } from './loadingSkeleton.tsx';
 
 type ShulMatch = { id: string; name: string; address: string; code: string };
 
@@ -101,7 +102,7 @@ export function ShulCodeField() {
                 {searchStatus === 'idle' && <span>Enter at least two characters to search.</span>}
                 {searchStatus === 'loading' && <>
                     <span className="visually-hidden">Searching for shuls…</span>
-                    <div className="auth-shul-search-skeleton" aria-hidden="true"><span /><span /></div>
+                    <div aria-hidden="true"><LoadingSkeleton variant="shul-search" /></div>
                 </>}
                 {searchStatus === 'ready' && <span>{matches.length ? `${matches.length === 20 ? 'First 20' : matches.length} matching shuls. Select yours below.` : 'No shuls found. Try another name or city.'}</span>}
                 {searchStatus === 'error' && <span>Unable to search. <button type="button" className="auth-shul-search-toggle" onClick={() => {
