@@ -41,7 +41,9 @@ test('launch and full schedule offer separate views with working reading destina
     });
 
     await t.test('full schedule shows search, filters and aliyot without the launch section', () => {
-        const html = render(SchedulePage, { ...common, shulName: 'Test Shul' });
+        const html = render(SchedulePage, { ...common, shulName: 'Test Shul', shulSettings: { a: 7, triennial: { tri: true } } });
+        assert.match(html, /<li>Triennial<\/li>/);
+        assert.match(html, /<li>7 Aliyot<\/li>/);
         assert.match(html, /class="shul-name-link" href="\/shul\?shul=guest-shul">Test Shul<\/a>/);
         assert.doesNotMatch(html, /Reading Schedule|Back to Launchpad/);
         assert.match(html, /id="schedule-name"/);
@@ -51,6 +53,21 @@ test('launch and full schedule offer separate views with working reading destina
         assert.ok(html.includes(`id="${readingAnchor(reading)}"`));
         assert.match(html, /Genesis 6:9-6:22/);
         assert.doesNotMatch(html, /class="quick-start"|schedule-highlights/);
+    });
+
+    await t.test('maftir tags describe triennial schedules and only flag disabled maftir for annual schedules', () => {
+        for (const [tri, triMaftir, tradMaftir, expected] of [
+            [true, true, false, 'Triennial Maftir'],
+            [true, false, true, 'Traditional Maftir'],
+            [true, false, false, 'No Maftir'],
+            [false, false, false, 'No Maftir'],
+            [false, false, true, null],
+        ]) {
+            const html = render(SchedulePage, { ...common, shulName: 'Test Shul',
+                shulSettings: { a: 7, triennial: { tri, triMaftir, tradMaftir } } });
+            const labels = [...html.matchAll(/<li>([^<]*)<\/li>/g)].map(match => match[1]);
+            assert.deepEqual(labels, [tri ? 'Triennial' : 'Annual', '7 Aliyot', ...(expected ? [expected] : [])]);
+        }
     });
 
     await t.test('each page has a skeleton matching its own content', () => {

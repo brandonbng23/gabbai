@@ -6255,6 +6255,9 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .my-shul-identity > div {
     min-width: 0;
 }
+.shul-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.shul-schedule-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shul-schedule-tags > li { padding: 4px 10px; border: 1px solid #8bc8ff40; border-radius: 999px; background: #8bc8ff10; color: #a6d5ff; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .my-shul-identity .shul-name-link { color: inherit; text-decoration: none; }
 .my-shul-identity .shul-name-link:hover { color: var(--settings-accent, #8bc8ff); text-decoration: none; }
 .my-shul-identity .shul-name-link:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 4px; border-radius: 4px; }

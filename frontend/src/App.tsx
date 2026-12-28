@@ -183,7 +183,7 @@ function App() {
                   loading={scheduleLoading} error={scheduleError}
                   currentUserId={withoutShul ? undefined : user?.id} />
               : isSchedulePage ? <SchedulePage shulId={shulId} shulName={shul.name} readings={schedule}
-                  shulPictureUrl={shul.pictureUrl}
+                  shulPictureUrl={shul.pictureUrl} shulSettings={shul.settings}
                   loading={scheduleLoading} error={scheduleError}
                   currentUserId={withoutShul ? undefined : user?.id} onReadingCancelled={handleReadingCancelled}
                   {...(withoutShul ? {} : readingStars)} />

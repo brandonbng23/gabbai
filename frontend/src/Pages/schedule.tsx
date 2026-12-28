@@ -6,17 +6,26 @@ import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import type { ParshaObj, ReadingActions } from '../Components/parsha.tsx';
 import { readingAnchor } from '../readingAnchor.ts';
 import { ShulIdentity } from '../Components/shulIdentity.tsx';
+import type { Settings } from '../api.ts';
 
-export default function SchedulePage({ shulId, shulName, shulPictureUrl, readings, loading, error, ...actions }: {
+export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSettings, readings, loading, error, ...actions }: {
     shulId?: string;
     shulName: string;
     shulPictureUrl?: string;
+    shulSettings?: Pick<Settings, 'a' | 'triennial'>;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
 } & ReadingActions) {
     const page = useRef<HTMLElement>(null);
     const schedule = useRef<ScheduleHandle>(null);
+    const tags: string[] = [];
+    if (shulSettings) {
+        const { a, triennial } = shulSettings;
+        tags.push(triennial.tri ? 'Triennial' : 'Annual', `${a} ${a === 1 ? 'Aliyah' : 'Aliyot'}`);
+        const maftir = triennial.triMaftir ? 'Triennial Maftir' : triennial.tradMaftir ? 'Traditional Maftir' : 'No Maftir';
+        if (triennial.tri || maftir === 'No Maftir') tags.push(maftir);
+    }
 
     useEffect(() => {
         if (loading || error) return;
@@ -32,6 +41,7 @@ export default function SchedulePage({ shulId, shulName, shulPictureUrl, reading
     return <main ref={page} className="schedule-page full-schedule-page" tabIndex={-1}>
         <header className="full-schedule-header my-shul-header">
             <ShulIdentity name={shulName} pictureUrl={shulPictureUrl}
+                tags={tags}
                 href={shulId ? `/shul?${new URLSearchParams({ shul: shulId })}` : '/shul'} />
         </header>
         <div id="full-schedule" className="schedule-content" aria-label="Full schedule">

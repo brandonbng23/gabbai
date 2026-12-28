@@ -272,7 +272,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
         <header className="full-schedule-header my-shul-header" aria-hidden="true">
             <div className="my-shul-identity">
                 <Block width="80px" className="skeleton-avatar skeleton-shul-picture" />
-                <div className="skeleton-profile-name"><Block width="280px" className="skeleton-page-title" /></div>
+                <div className="skeleton-profile-name"><div className="shul-name-row"><Block width="280px" className="skeleton-page-title" /><div className="shul-schedule-tags"><Block width="90px" className="skeleton-pill" /><Block width="70px" className="skeleton-pill" /></div></div></div>
             </div>
         </header>
         <div className="schedule-content" aria-hidden="true"><LoadingSkeleton variant="schedule" /></div>
