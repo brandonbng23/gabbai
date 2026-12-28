@@ -6,7 +6,7 @@ export { readingCoverage } from '../../core/readingCoverage.mts';
 export interface ReaderParticipation {
     reader: ShulUser;
     aliyahCount: number;
-    readings: { dateString: string; desc: string; aliyot: number[] }[];
+    readings: { dateString: string; desc: string; hDate?: string; aliyot: number[]; verseCount: number | null }[];
 }
 
 export function addCalendarDays(date: string, days: number): string {
@@ -41,10 +41,12 @@ export function shulAnalytics(schedule: ParshaObj[], today: string, weeks: numbe
             entry.aliyahCount++;
             let assignment = entry.readings.find(item => item.dateString === reading.dateString && item.desc === reading.desc);
             if (!assignment) {
-                assignment = { dateString: reading.dateString, desc: reading.desc, aliyot: [] };
+                assignment = { dateString: reading.dateString, desc: reading.desc, hDate: reading.hDate, aliyot: [], verseCount: 0 };
                 entry.readings.push(assignment);
             }
             assignment.aliyot.push(index + 1);
+            const verseCount = reading.verseCounts?.[index] ?? null;
+            assignment.verseCount = assignment.verseCount === null || verseCount === null ? null : assignment.verseCount + verseCount;
         });
         if (counts.open) attention.push({ reading, open: counts.open });
         const bucket = buckets.find(bucket => reading.dateString >= bucket.start && reading.dateString <= bucket.end)!;

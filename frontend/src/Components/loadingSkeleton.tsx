@@ -163,9 +163,17 @@ function AnalyticsPlaceholder() {
                 </div>
             </div>
         </div>
-                <div className="analytics-reader-panel skeleton-card-content"><Block width="140px" />
-                    {Array.from({ length: 4 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="25%" /><Block width="60%" /></div>)}
-                </div>
+        <div className="analytics-reader-panel skeleton-card-content"><Block width="140px" />
+            <div className="analytics-reader-table-wrap"><table className="analytics-reader-table">
+                <colgroup><col className="analytics-reader-identity-column" /><col className="analytics-reader-reading-column" /><col className="analytics-reader-date-column" /><col className="analytics-reader-aliyot-column" /><col className="analytics-reader-verses-column" /></colgroup>
+                <thead><tr>{Array.from({ length: 5 }, (_, index) => <th key={index}><Block width="70%" className="skeleton-label" /></th>)}</tr></thead>
+                <tbody>{Array.from({ length: 4 }, (_, index) => <tr key={index}>
+                    <th><Block width="85%" /></th><td><Block width="75%" /></td>
+                    <td><div className="skeleton-card-content"><Block width="85%" /><Block width="70%" className="skeleton-label" /></div></td>
+                    <td><Block width="80%" /></td><td><Block width="24px" /></td>
+                </tr>)}</tbody>
+            </table></div>
+        </div>
                     <div className="analytics-link-activity skeleton-card-content"><Block width="120px" />{Array.from({ length: 3 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="55%" className="skeleton-label" /><Block width="24px" /></div>)}</div>
     </div>;
 

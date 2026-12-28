@@ -64,3 +64,20 @@ test('named participation groups each reader’s real aliyot by reading and excl
     assert.equal(stats.registeredReaders[1].aliyahCount, 2, 'Hidden and out-of-range slots are excluded');
     assert.equal(stats.registeredReaders.reduce((sum, reader) => sum + reader.aliyahCount, 0), stats.assigned);
 });
+
+test('reader assignments include Hebrew dates and count only the reader’s known verses', () => {
+    const member = { id: 'member', firstName: 'Sarah', lastName: 'Cohen', role: 'member' };
+    const guest = { id: 'guest', firstName: 'David', lastName: 'Levy', role: 'guest' };
+    const stats = shulAnalytics([
+        reading('2026-11-10', { hDate: '30 Cheshvan 5787', readers: [member, member, guest], verseCounts: [3, 5, null] }),
+        reading('2026-11-17', { readers: [member, member], verseCounts: [4, null, 6] }),
+        reading('2026-11-24', { readers: [member], verseCounts: [100] }),
+    ], '2026-11-10', 2);
+    const person = stats.registeredReaders.find(entry => entry.reader.id === member.id);
+    assert.equal(person.readings[0].hDate, '30 Cheshvan 5787');
+    assert.equal(person.readings[0].verseCount, 8);
+    assert.deepEqual(person.readings[0].aliyot, [1, 2]);
+    assert.equal(person.readings[1].verseCount, null, 'A partial verse total must not appear as a complete total');
+    assert.equal(stats.registeredReaders.find(entry => entry.reader.id === guest.id).readings[0].verseCount, null);
+    assert.equal(person.readings.length, 2, 'Out-of-range passages do not contribute to the table');
+});

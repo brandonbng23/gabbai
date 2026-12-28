@@ -88,21 +88,22 @@ export function ShulAnalytics({ schedule, loading, error, users, usersLoading, u
                 <h3>Registered readers</h3>
                 <p className="analytics-explanation">By reading date, including guests and admin assignments.</p>
                 {stats.registeredReaders.length ? <div className="analytics-reader-table-wrap" role="region" aria-label="Registered readers and assignments" tabIndex={0}><table className="analytics-reader-table">
-                    <caption className="visually-hidden">Registered readers and their readings in the selected timeframe</caption>
-                    <thead><tr><th scope="col">Reader</th><th scope="col">Registered readings</th></tr></thead>
-                    <tbody>{stats.registeredReaders.map(({ reader, aliyahCount, readings }) => <tr key={reader.id}>
-                        <th scope="row">
+                    <caption className="visually-hidden">Registered readers with reading names, dates, assigned aliyot and verse totals in the selected timeframe</caption>
+                    <colgroup><col className="analytics-reader-identity-column" /><col className="analytics-reader-reading-column" /><col className="analytics-reader-date-column" /><col className="analytics-reader-aliyot-column" /><col className="analytics-reader-verses-column" /></colgroup>
+                    <thead><tr><th scope="col">Reader</th><th scope="col">Reading</th><th scope="col">Date</th><th scope="col">Aliyot</th><th scope="col">Verses</th></tr></thead>
+                    {stats.registeredReaders.map(({ reader, aliyahCount, readings }) => <tbody key={reader.id}>
+                    {readings.map((reading, index) => <tr key={`${reading.dateString}:${reading.desc}`}>
+                        {index === 0 && <th scope="rowgroup" rowSpan={readings.length}>
                             <a href={`/userView?${new URLSearchParams({ user: reader.id })}`}>
                                 {[reader.title, reader.firstName, reader.lastName].filter(Boolean).join(' ')}
                             </a>
                             <span className="analytics-reader-summary">{reader.role === 'guest' ? 'Guest · ' : ''}{aliyahCount} {aliyahCount === 1 ? 'aliyah' : 'aliyot'}</span>
-                        </th>
-                        <td><ul className="analytics-reader-assignments">{readings.map(reading => <li key={`${reading.dateString}:${reading.desc}`}>
-                            <AdjustmentLink reading={reading} onSelect={onSelectReading} /><span aria-hidden="true"> · </span>
-                            <time dateTime={reading.dateString}>{formatEventDate(reading.dateString)}</time><span aria-hidden="true"> · </span>
-                            <span>{reading.aliyot.map(aliyah => aliyahLabels[aliyah - 1] ?? `Aliyah ${aliyah}`).join(', ')}</span>
-                        </li>)}</ul></td>
-                    </tr>)}</tbody>
+                        </th>}
+                        <td><AdjustmentLink reading={reading} onSelect={onSelectReading} /></td>
+                        <td><time dateTime={reading.dateString}>{formatEventDate(reading.dateString)}</time>{reading.hDate && <span className="analytics-reader-hebrew-date">{reading.hDate}</span>}</td>
+                        <td>{reading.aliyot.map(aliyah => aliyahLabels[aliyah - 1] ?? `Aliyah ${aliyah}`).join(', ')}</td>
+                        <td className="analytics-reader-verses">{reading.verseCount === null ? <span className="analytics-unavailable">Not available</span> : <span className="analytics-data-value">{reading.verseCount}</span>}</td>
+                    </tr>)}</tbody>)}
                 </table></div> : <AnalyticsEmptyState label="No registrations">Reader names and assigned readings will appear here for the selected timeframe.</AnalyticsEmptyState>}
                 </div>
         </>}
