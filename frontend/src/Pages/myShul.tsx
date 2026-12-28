@@ -1,5 +1,5 @@
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
-import { ProfilePicture } from '../Components/profilePicture.tsx';
+import { ShulIdentity } from '../Components/shulIdentity.tsx';
 import type { Shul } from '../api.js';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
 import { EventCard } from '../Components/eventCard.tsx';
@@ -22,14 +22,8 @@ export default function MyShul({ shul, events, eventsLoading, eventsError }: { s
     return (
         <main className="my-shul-page">
             <header className="my-shul-header">
-                <div className="my-shul-identity">
-                    <ProfilePicture src={shul.pictureUrl} name={shul.name} square />
-                    <div>
-                        <h1>{shul.name}</h1>
-                        <span className="my-shul-code">Shul code <strong>{shul.code}</strong></span>
-                    </div>
-                </div>
-                <a className="my-shul-schedule-link" href={`/schedule?${new URLSearchParams({ shul: shul.id })}`}>← View reading schedule</a>
+                <ShulIdentity name={shul.name} pictureUrl={shul.pictureUrl} code={shul.code} />
+                <a className="my-shul-schedule-link" href={`/schedule?${new URLSearchParams({ shul: shul.id })}`}>View reading schedule <span aria-hidden="true">→</span></a>
             </header>
             <section className="my-shul-events" aria-labelledby="my-shul-events-heading">
                 <h2 id="my-shul-events-heading">Upcoming events</h2>

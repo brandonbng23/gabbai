@@ -5,10 +5,12 @@ import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import type { ParshaObj, ReadingActions } from '../Components/parsha.tsx';
 import { readingAnchor } from '../readingAnchor.ts';
+import { ShulIdentity } from '../Components/shulIdentity.tsx';
 
-export default function SchedulePage({ shulId, shulName, readings, loading, error, ...actions }: {
+export default function SchedulePage({ shulId, shulName, shulPictureUrl, readings, loading, error, ...actions }: {
     shulId?: string;
     shulName: string;
+    shulPictureUrl?: string;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
@@ -28,10 +30,9 @@ export default function SchedulePage({ shulId, shulName, readings, loading, erro
     }, [readings, loading, error]);
 
     return <main ref={page} className="schedule-page full-schedule-page" tabIndex={-1}>
-        <header className="full-schedule-header">
-            <div><p className="full-schedule-eyebrow">{shulName}</p><h1>Reading Schedule</h1>
-                <p>Browse published readings and find an aliyah by parsha, date, or book.</p></div>
-            <a className="schedule-home-link" href={shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/'}>← Back to Launchpad</a>
+        <header className="full-schedule-header my-shul-header">
+            <ShulIdentity name={shulName} pictureUrl={shulPictureUrl}
+                href={shulId ? `/shul?${new URLSearchParams({ shul: shulId })}` : '/shul'} />
         </header>
         <div id="full-schedule" className="schedule-content" aria-label="Full schedule">
             {actions.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {actions.starError}</p>}

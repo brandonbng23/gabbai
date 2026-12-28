@@ -269,9 +269,11 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
     </main>;
     if (page && variant === 'schedule') return <main className="schedule-page full-schedule-page skeleton-state" role="status" aria-label="Loading schedule" aria-busy="true">
         <span className="visually-hidden">Loading schedule…</span>
-        <header className="full-schedule-header" aria-hidden="true">
-            <div className="skeleton-card-content"><Block width="140px" className="skeleton-label" /><Block width="280px" className="skeleton-page-title" /><Block width="min(480px, 100%)" /></div>
-            <Block width="130px" />
+        <header className="full-schedule-header my-shul-header" aria-hidden="true">
+            <div className="my-shul-identity">
+                <Block width="80px" className="skeleton-avatar skeleton-shul-picture" />
+                <div className="skeleton-profile-name"><Block width="280px" className="skeleton-page-title" /></div>
+            </div>
         </header>
         <div className="schedule-content" aria-hidden="true"><LoadingSkeleton variant="schedule" /></div>
     </main>;
@@ -350,11 +352,12 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
                 {showDonation && <DonationBanner />}
                 <div className="registration-actions"><Block width="260px" /><Block width="190px" className="skeleton-input" /></div>
             </div> : <div className="schedule">
-                <div className="schedule-toolbar"><Block width="130px" className="skeleton-label" /><Block width="180px" className="skeleton-input" /></div>
+                <div className="schedule-toolbar"><Block width="180px" className="skeleton-input" /></div>
                 <div className="filterBar filterBar-collapsed"><div className="default-filters">
                     {Array.from({ length: 2 }, (_, index) => <div className="schedule-filter-field" key={index}><div className="filter skeleton-card-content"><Block width="100px" className="skeleton-label" /><Block className="skeleton-input" /></div></div>)}
                     <div className="filterButtons"><Block width="90px" /><Block width="110px" /></div>
                 </div></div>
+                <Block width="130px" className="skeleton-label" />
                 <div className="parshiyot">
                     {Array.from({ length: 3 }, (_, index) => <div className="parsha" key={index}><div className="parsha-content skeleton-card-content">
                         <div className="parsha-title"><Block width="45%" className="skeleton-title" /></div>

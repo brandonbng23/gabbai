@@ -78,18 +78,15 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
 
     return (
         <div className="schedule">
-            <div className="schedule-toolbar">
-                <p className="schedule-result-count" role="status" aria-live="polite" aria-atomic="true">
-                    {filteredReadings.length} of {parshiyot.length} readings
-                </p>
-                {scheduleYears.length > 1 && <div className="schedule-year-filter">
+            {scheduleYears.length > 1 && <div className="schedule-toolbar">
+                <div className="schedule-year-filter">
                     <label htmlFor="schedule-year">Hebrew year</label>
                     <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
                         <option value="all">All published years</option>
                         {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
                     </select>
-                </div>}
-            </div>
+                </div>
+            </div>}
             <Filter
                 yearFilterActive={selectedYear !== 'all'}
                 onClearYear={() => setSelectedYear('all')}
@@ -108,6 +105,9 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
                 showStarredFilter={Boolean(currentUserId)}
                 starredFilterDisabled={!readingStars.starredReadings}
             />
+            <p className="schedule-result-count" role="status" aria-live="polite" aria-atomic="true">
+                {filteredReadings.length} of {parshiyot.length} readings
+            </p>
             <div className="parshiyot">
                 {filteredReadings.length ? filteredReadings.map(reading => (
                     <Parsha key={`${reading.dateString}-${reading.desc}`} {...reading} shulId={shulId}

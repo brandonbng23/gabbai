@@ -42,14 +42,14 @@ test('launch and full schedule offer separate views with working reading destina
 
     await t.test('full schedule shows search, filters and aliyot without the launch section', () => {
         const html = render(SchedulePage, { ...common, shulName: 'Test Shul' });
-        assert.match(html, /Reading Schedule/);
+        assert.match(html, /class="shul-name-link" href="\/shul\?shul=guest-shul">Test Shul<\/a>/);
+        assert.doesNotMatch(html, /Reading Schedule|Back to Launchpad/);
         assert.match(html, /id="schedule-name"/);
         assert.match(html, /id="schedule-date"/);
         assert.match(html, /More filters/);
         assert.match(html, /1 of 1 readings/);
         assert.ok(html.includes(`id="${readingAnchor(reading)}"`));
         assert.match(html, /Genesis 6:9-6:22/);
-        assert.match(html, /href="\/\?shul=guest-shul"/);
         assert.doesNotMatch(html, /class="quick-start"|schedule-highlights/);
     });
 
