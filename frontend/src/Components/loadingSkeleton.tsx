@@ -153,10 +153,8 @@ function AnalyticsPlaceholder() {
         </div>)}</div>
         <div className="analytics-dashboard">
             <div className="analytics-main-column">
-                <div className="analytics-coverage-panel skeleton-card-content"><Block width="140px" />
-                    {Array.from({ length: 8 }, (_, index) => <div className="analytics-weeks" key={index}><div className="skeleton-actions"><Block width="45px" className="skeleton-label" /><Block width="65%" className="skeleton-label" /></div></div>)}
-                </div>
                 <div className="analytics-open-readings skeleton-card-content"><Block width="140px" />{Array.from({ length: 3 }, (_, index) => <Block width={index % 2 ? '75%' : '90%'} key={index} />)}</div>
+                    <div className="analytics-congregation skeleton-card-content"><Block width="110px" /><div className="analytics-roster">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}><Block className="skeleton-label" /><Block width="24px" /></div>)}</div></div>
             </div>
             <div className="analytics-side-column">
                 <div className="analytics-month-comparison skeleton-card-content"><Block width="170px" />
@@ -168,10 +166,7 @@ function AnalyticsPlaceholder() {
                 <div className="analytics-reader-panel skeleton-card-content"><Block width="140px" />
                     {Array.from({ length: 4 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="25%" /><Block width="60%" /></div>)}
                 </div>
-                <div className="analytics-community">
-                    <div className="analytics-congregation skeleton-card-content"><Block width="110px" /><div className="analytics-roster">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}><Block className="skeleton-label" /><Block width="24px" /></div>)}</div></div>
                     <div className="analytics-link-activity skeleton-card-content"><Block width="120px" />{Array.from({ length: 3 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="55%" className="skeleton-label" /><Block width="24px" /></div>)}</div>
-                </div>
     </div>;
 
 }

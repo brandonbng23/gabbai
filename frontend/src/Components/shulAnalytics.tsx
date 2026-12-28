@@ -10,8 +10,6 @@ import { availableAliyot } from '../quickStartReadings.ts';
 import { MonthlyEngagementComparison } from './monthlyEngagementComparison.tsx';
 import { AnalyticsEmptyState, AnalyticsLoading, AnalyticsUnavailable } from './analyticsFeedback.tsx';
 
-const weekDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', 'Revi’i', 'Chamishi', 'Shishi', 'Shvi’i', 'Maftir', 'Haftarah'];
 
 function AdjustmentLink({ reading, onSelect }: { reading: Pick<ParshaObj, 'dateString' | 'desc'>; onSelect: (reading: Pick<ParshaObj, 'dateString' | 'desc'>) => void }) {
@@ -56,30 +54,9 @@ export function ShulAnalytics({ schedule, loading, error, users, usersLoading, u
         <div className="analytics-dashboard">
             <div className="analytics-main-column">
                 {!loading && !error && <>
-                <div className="analytics-coverage-panel">
-                {stats.readingCount === 0 ? <AnalyticsEmptyState label="No readings">Weekly coverage will appear here when readings fall in the selected date range.</AnalyticsEmptyState> : <>
-                    <div className="analytics-subheading"><h3>Coverage by week</h3><div className="analytics-legend">
-                        <span><i className="analytics-assigned" />Assigned</span><span><i className="analytics-open" />Open</span><span><i className="analytics-locked" />Locked</span>
-                    </div></div>
-                    <ul className="analytics-weeks">{stats.buckets.map(bucket => {
-                        const total = bucket.assigned + bucket.open + bucket.locked;
-                        return <li key={bucket.start}>
-                            <time className="analytics-week-label" dateTime={bucket.start} aria-label={formatEventDate(bucket.start)}>{weekDate.format(new Date(`${bucket.start}T12:00:00Z`))}</time>
-                            <div className="analytics-bar" role="img" aria-label={`${bucket.assigned} assigned, ${bucket.open} open, ${bucket.locked} unassigned locked aliyot`}>
-                                {total > 0 && <>
-                                    <span className="analytics-assigned" style={{ width: `${100 * bucket.assigned / total}%` }} />
-                                    <span className="analytics-open" style={{ width: `${100 * bucket.open / total}%` }} />
-                                    <span className="analytics-locked" style={{ width: `${100 * bucket.locked / total}%` }} />
-                                </>}
-                            </div>
-                            <span className="analytics-week-count">{total ? <><span className="analytics-data-value">{bucket.assigned}</span> assigned · <span className="analytics-data-value">{bucket.open}</span> open</> : <span className="analytics-empty-label">No readings</span>}</span>
-                        </li>;
-                    })}</ul>
-                </>}
-                </div>
-                {stats.readingCount > 0 && <div className="analytics-open-readings">
+                <div className="analytics-open-readings">
                     <h3>Next open readings</h3>
-                    {stats.attention.length ? <ul className="analytics-attention">{stats.attention.map(({ reading, open }) => <li key={`${reading.dateString}:${reading.desc}`}>
+                    {stats.readingCount === 0 ? <AnalyticsEmptyState label="No readings">Open readings will appear here for the selected date range.</AnalyticsEmptyState> : stats.attention.length ? <ul className="analytics-attention">{stats.attention.map(({ reading, open }) => <li key={`${reading.dateString}:${reading.desc}`}>
                         <div>
                             <div className="analytics-opening-line"><AdjustmentLink reading={reading} onSelect={onSelectReading} />
                                 <span className="analytics-opening-names"><span className="analytics-field-label">Open:</span> {availableAliyot(reading).map(aliyah => aliyahLabels[aliyah - 1] ?? `Aliyah ${aliyah}`).join(', ')}</span>
@@ -88,8 +65,19 @@ export function ShulAnalytics({ schedule, loading, error, users, usersLoading, u
                         </div>
                         <span className="analytics-open-count">{open} {open === 1 ? 'aliyah' : 'aliyot'} open</span>
                     </li>)}</ul> : <AnalyticsEmptyState label="Fully assigned">All unlocked aliyot in this range have readers.</AnalyticsEmptyState>}
-                </div>}
+                </div>
                 </>}
+        <section className="analytics-congregation" aria-labelledby="analytics-congregation-heading">
+        <h3 id="analytics-congregation-heading">Congregation</h3>
+        {usersLoading ? <AnalyticsLoading>Account totals…</AnalyticsLoading>
+            : usersError ? <div className="analytics-feedback" role="alert">{usersError}</div>
+            : <dl className="analytics-roster">
+                <div><dt>Members</dt><dd>{users.filter(user => user.role === 'member').length}</dd></div>
+                <div><dt>Guests</dt><dd>{users.filter(user => user.role === 'guest').length}</dd></div>
+                <div><dt>Admins</dt><dd>{users.filter(user => user.role === 'admin').length}</dd></div>
+                <div><dt>Frozen accounts</dt><dd>{users.filter(user => user.frozen).length}</dd></div>
+            </dl>}
+        </section>
             </div>
             <div className="analytics-side-column">
                 <MonthlyEngagementComparison shulId={shulId} schedule={schedule} active={active} />
@@ -118,18 +106,6 @@ export function ShulAnalytics({ schedule, loading, error, users, usersLoading, u
                 </table></div> : <AnalyticsEmptyState label="No registrations">Reader names and assigned readings will appear here for the selected timeframe.</AnalyticsEmptyState>}
                 </div>
         </>}
-        <div className="analytics-community">
-        <section className="analytics-congregation" aria-labelledby="analytics-congregation-heading">
-        <h3 id="analytics-congregation-heading">Congregation</h3>
-        {usersLoading ? <AnalyticsLoading>Account totals…</AnalyticsLoading>
-            : usersError ? <div className="analytics-feedback" role="alert">{usersError}</div>
-            : <dl className="analytics-roster">
-                <div><dt>Members</dt><dd>{users.filter(user => user.role === 'member').length}</dd></div>
-                <div><dt>Guests</dt><dd>{users.filter(user => user.role === 'guest').length}</dd></div>
-                <div><dt>Admins</dt><dd>{users.filter(user => user.role === 'admin').length}</dd></div>
-                <div><dt>Frozen accounts</dt><dd>{users.filter(user => user.frozen).length}</dd></div>
-            </dl>}
-        </section>
         <section className="analytics-link-activity" aria-labelledby="analytics-link-heading">
         <div className="analytics-subheading"><h3 id="analytics-link-heading">Events &amp; links</h3>
             <button type="button" className="settings-reset-btn" onClick={linkAnalytics.refresh} disabled={linkAnalytics.loading}>Refresh</button>
@@ -143,6 +119,5 @@ export function ShulAnalytics({ schedule, loading, error, users, usersLoading, u
             </dl> : <AnalyticsEmptyState label="No activity data">Event and link totals will appear here when available.</AnalyticsEmptyState>}
         <p className="analytics-explanation">Repeat link opens are included from the start of tracking, across My Shul and highlights. Counts are independent of the reading timeframe and do not measure completed registrations or donations.</p>
         </section>
-        </div>
     </section>;
 }
