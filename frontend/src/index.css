@@ -5205,6 +5205,41 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     color: #f6f5f7;
     font-family: Fustat, sans-serif;
 }
+.full-schedule-page {
+    container: full-schedule / inline-size;
+    padding-top: 104px;
+    gap: 24px;
+}
+.full-schedule-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    padding: 0 clamp(16px, 2vw, 28px);
+}
+.full-schedule-header > div { min-width: 0; }
+.full-schedule-header h1 { margin: 4px 0 8px; color: #f6f5f7; font-size: clamp(26px, 3vw, 36px); font-weight: 650; letter-spacing: -.025em; }
+.full-schedule-header p { margin: 0; color: #bdbcc4; font-size: 14px; line-height: 1.6; }
+.full-schedule-header .full-schedule-eyebrow { color: #8bc8ff; font-size: 13px; overflow-wrap: anywhere; }
+.schedule-home-link { padding: 8px 0; color: #b9dfff; font-size: 14px; text-decoration: none; }
+.schedule-home-link:hover { color: #dcefff; text-decoration: underline; }
+.schedule-home-link:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 4px; border-radius: 4px; }
+.schedule-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
+.schedule-toolbar .schedule-year-filter { margin: 0; }
+.schedule-result-count { margin: 0; color: #bdbcc4; font-size: 13px; }
+.full-schedule-page .parshiyot { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.full-schedule-page .no-results { grid-column: 1 / -1; }
+.launch-page .quick-start-reveal { flex-direction: row; gap: 10px; }
+.launch-page .quick-start-reveal svg { transform: rotate(90deg); }
+@container full-schedule (min-width: 1140px) {
+    .full-schedule-page .parshiyot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+    .full-schedule-page { padding-top: 88px; }
+    .schedule-toolbar .schedule-year-filter { width: 100%; }
+    .schedule-toolbar .schedule-year-filter select { flex: 1; min-width: 0; }
+}
 .schedule-page .filterBar, .schedule-page .parsha,
 .content-window-schedule .skeleton-state .filterBar, .content-window-schedule .skeleton-state .parsha {
     width: 100%;

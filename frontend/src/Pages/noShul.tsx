@@ -41,7 +41,7 @@ export function NoShul({ user }: { user: User }) {
                 setNeedsSignin(response.status === 401);
                 throw new Error(failure?.error || 'Unable to join this shul. Please try again.');
             }
-            window.location.assign('/schedule');
+            window.location.assign('/');
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Unable to join this shul.');
             setBusy(false);

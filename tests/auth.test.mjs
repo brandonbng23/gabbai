@@ -64,12 +64,13 @@ test('app documents disable HTTP caching so history navigation revalidates sessi
     }
 });
 
-test('the main URL defaults to the standalone schedule and preserves the selected shul', async t => {
+test('the main URL serves the launch page directly with a selected shul', async t => {
     const { request } = await setup(t);
     for (const path of ['/', '/index.html']) {
         const response = await request(`${path}?shul=example`, { redirect: 'manual' });
-        assert.equal(response.status, 302);
-        assert.equal(response.headers.get('location'), '/schedule?shul=example');
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('location'), null);
+        assert.match(response.headers.get('content-type'), /text\/html/);
         assert.equal(response.headers.get('cache-control'), 'no-store');
     }
 });

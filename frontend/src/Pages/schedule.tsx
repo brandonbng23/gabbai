@@ -1,45 +1,43 @@
-import type { DonationDisplaySettings } from '../../../interfaces/donation.mts';
+import { useEffect, useRef } from 'react';
 import Schedule from '../Components/schedule.tsx';
-import { useRef } from 'react';
-import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import type { ScheduleHandle } from '../Components/schedule.tsx';
-import { QuickStart } from '../Components/quickStart.tsx';
-import { ScheduleHighlights } from '../Components/scheduleHighlights.tsx';
-import type { ShulEvent } from '../../../interfaces/shulEvent.mts';
-import type { SignificantPortion } from '../../../interfaces/significantPortions.mts';
+import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import type { ParshaObj, ReadingActions } from '../Components/parsha.tsx';
+import { readingAnchor } from '../readingAnchor.ts';
 
-export default function SchedulePage({ firstName, shulId, donationUrl, donationSettings, readings, loading, error, currentUserId, onReadingCancelled, significantParshiyot = [], events, eventsLoading, eventsError, ...readingStars }: {
-    firstName?: string;
+export default function SchedulePage({ shulId, shulName, readings, loading, error, ...actions }: {
     shulId?: string;
-    donationUrl?: string;
-    donationSettings?: DonationDisplaySettings;
+    shulName: string;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
-    significantParshiyot?: SignificantPortion[];
-    events: ShulEvent[];
-    eventsLoading: boolean;
-    eventsError: string;
 } & ReadingActions) {
-    const schedule = useRef<ScheduleHandle>(null);
     const page = useRef<HTMLElement>(null);
+    const schedule = useRef<ScheduleHandle>(null);
 
-    return <main ref={page} className="schedule-page" tabIndex={-1}>
-        <QuickStart firstName={firstName} readings={readings} loading={loading} error={error}
-            onSelectReading={reading => schedule.current?.revealReading(reading)} />
+    useEffect(() => {
+        if (loading || error) return;
+        function revealLinkedReading() {
+            const reading = readings.find(item => `#${encodeURIComponent(readingAnchor(item))}` === window.location.hash);
+            if (reading) schedule.current?.revealReading(reading);
+        }
+        revealLinkedReading();
+        window.addEventListener('hashchange', revealLinkedReading);
+        return () => window.removeEventListener('hashchange', revealLinkedReading);
+    }, [readings, loading, error]);
 
-        <div id="full-schedule" className="schedule-content" tabIndex={-1} aria-label="Full schedule">
-        {loading && <LoadingSkeleton variant="highlights" />}
-        {!loading && !error && <ScheduleHighlights readings={readings} saved={significantParshiyot} shulId={shulId} donationUrl={donationUrl} donationSettings={donationSettings}
-            events={events} eventsLoading={eventsLoading} eventsError={eventsError} signedIn={Boolean(currentUserId)}
-            onSelect={reading => schedule.current?.revealReading(reading)} />}
-        {readingStars.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {readingStars.starError}</p>}
-        {loading ? <LoadingSkeleton variant="schedule" />
-            : error ? <p className="page-message" role="alert">{error}</p>
-            : <Schedule ref={schedule} shulId={shulId} parshiyot={readings}
-                currentUserId={currentUserId} onReadingCancelled={onReadingCancelled} {...readingStars} />}
+    return <main ref={page} className="schedule-page full-schedule-page" tabIndex={-1}>
+        <header className="full-schedule-header">
+            <div><p className="full-schedule-eyebrow">{shulName}</p><h1>Reading Schedule</h1>
+                <p>Browse published readings and find an aliyah by parsha, date, or book.</p></div>
+            <a className="schedule-home-link" href={shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/'}>← Back to Home</a>
+        </header>
+        <div id="full-schedule" className="schedule-content" aria-label="Full schedule">
+            {actions.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {actions.starError}</p>}
+            {loading ? <LoadingSkeleton variant="schedule" />
+                : error ? <p className="page-message" role="alert">{error}</p>
+                : <Schedule ref={schedule} shulId={shulId} parshiyot={readings} {...actions} />}
         </div>
         <BackToTopButton focusTarget={page} />
     </main>;

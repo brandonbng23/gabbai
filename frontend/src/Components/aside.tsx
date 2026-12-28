@@ -1,6 +1,7 @@
 import SidebarItem from "./sidebar-item.jsx";
 import React from "react";
 import type { User } from '../api.js';
+import { scheduleHref } from '../readingAnchor.ts';
 
 function Aside({ user, collapsed, onToggle }: {
     user: User | null;
@@ -9,13 +10,22 @@ function Aside({ user, collapsed, onToggle }: {
 }): React.JSX.Element {
     const role = user?.role;
     const withoutShul = Boolean(user && !user.shulId);
+    const shulId = user?.shulId ?? new URLSearchParams(window.location.search).get('shul') ?? undefined;
 
     const items = [
-        {text: withoutShul ? "Find a Shul" : "Schedule",
+        {text: withoutShul ? "Find a Shul" : "Home",
+         icon: <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" aria-hidden="true">
+            {/* Font Awesome Free v7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc. */}
+            <path d="M192 384L88.5 384C63.6 384 48.3 356.9 61.1 335.5L114 247.3C122.7 232.8 138.3 224 155.2 224L250.2 224C326.3 95.1 439.8 88.6 515.7 99.7C528.5 101.6 538.5 111.6 540.3 124.3C551.4 200.2 544.9 313.7 416 389.8L416 484.8C416 501.7 407.2 517.3 392.7 526L304.5 578.9C283.2 591.7 256 576.3 256 551.5L256 448C256 412.7 227.3 384 192 384L191.9 384zM464 224C464 197.5 442.5 176 416 176C389.5 176 368 197.5 368 224C368 250.5 389.5 272 416 272C442.5 272 464 250.5 464 224z" />
+         </svg>,
+         link: shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/',
+         active: ['', '/index.html'].includes(window.location.pathname.replace(/\/$/, '')),
+        },
+        {text: "Schedule",
          icon: (
             <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M224 64C241.7 64 256 78.3 256 96L256 128L384 128L384 96C384 78.3 398.3 64 416 64C433.7 64 448 78.3 448 96L448 128L480 128C515.3 128 544 156.7 544 192L544 480C544 515.3 515.3 544 480 544L160 544C124.7 544 96 515.3 96 480L96 192C96 156.7 124.7 128 160 128L192 128L192 96C192 78.3 206.3 64 224 64zM224 320C206.3 320 192 334.3 192 352L192 416C192 433.7 206.3 448 224 448L288 448C305.7 448 320 433.7 320 416L320 352C320 334.3 305.7 320 288 320L224 320z"/></svg>
          ),
-         link: '/schedule',
+         link: scheduleHref(shulId),
          active: window.location.pathname.replace(/\/$/, '') === '/schedule',
         },
         {text: "My Shul",
@@ -52,7 +62,7 @@ function Aside({ user, collapsed, onToggle }: {
                     <span className="sidebar-text">Collapse</span>
                 </button>
                 <div className="sidebar-top">
-                        {items.filter(i => !withoutShul || i.link !== '/shul').map(i => (
+                        {items.filter(i => !withoutShul || !['My Shul', 'Schedule'].includes(i.text)).map(i => (
                             <SidebarItem key={i.text} text={i.text} icon={i.icon} link={i.link} active={i.active} />
                         ))}
                 </div>

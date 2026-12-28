@@ -5,24 +5,20 @@ import { ReadingCardArrow } from './readingCardArrow.tsx';
 import WelcomeBar from './welcomeBar.tsx';
 import searchIcon from '../Assets/magnifying-glass-solid-full-white.svg';
 import type { ParshaObj } from './parsha.tsx';
-import { readingAnchor } from '../readingAnchor.ts';
+import { readingScheduleHref, scheduleHref } from '../readingAnchor.ts';
 import { availableAliyot, upcomingAvailableReadings } from '../quickStartReadings.ts';
 
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', "Revi’i", 'Chamishi', 'Shishi', "Shvi’i", 'Maftir', 'Haftarah'];
 
-function QuickStartResult({ reading, onSelect }: {
+function QuickStartResult({ reading, shulId }: {
     reading: ParshaObj;
-    onSelect: (reading: ParshaObj) => void;
+    shulId?: string;
 }) {
     const slots = reading.psukim.map((verses, index) => ({ verses, index })).filter(slot => slot.verses && slot.verses !== 'null');
     const assigned = slots.filter(slot => reading.readers[slot.index]).length;
     const available = availableAliyot(reading).length;
 
-    return <a className="quick-start-result" href={`#${encodeURIComponent(readingAnchor(reading))}`} onClick={event => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        onSelect(reading);
-    }}>
+    return <a className="quick-start-result" href={readingScheduleHref(reading, shulId)}>
             <span className="quick-start-result-info">
                 <strong>{reading.desc}<ReadingCardArrow /></strong>
                 <span>{reading.gregDate} · {reading.hDate}</span>
@@ -34,12 +30,12 @@ function QuickStartResult({ reading, onSelect }: {
     </a>;
 }
 
-export function QuickStart({ firstName, readings, loading, error, onSelectReading }: {
+export function QuickStart({ firstName, readings, loading, error, shulId }: {
     firstName?: string;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
-    onSelectReading: (reading: ParshaObj) => void;
+    shulId?: string;
 }): JSX.Element {
     const searchId = useId();
     const resultsId = useId();
@@ -82,7 +78,7 @@ export function QuickStart({ firstName, readings, loading, error, onSelectReadin
                         : results.length ? <>
                             <p className="quick-start-search-status" role="status">{results.length} {results.length === 1 ? 'reading' : 'readings'} found</p>
                             {results.map(reading => <QuickStartResult key={`${reading.dateString}-${reading.desc}`} reading={reading}
-                                onSelect={selected => { onSelectReading(selected); setOpen(false); }} />)}
+                                shulId={shulId} />)}
                         </> : <p className="quick-start-search-status" role="status">No readings found. Try another Parsha or Yontif name.</p>}
                 </div>}
             </form>
@@ -93,12 +89,7 @@ export function QuickStart({ firstName, readings, loading, error, onSelectReadin
                         {upcoming.map(reading => {
                             const available = availableAliyot(reading);
                             return <a key={`${reading.dateString}-${reading.desc}`} className="quick-start-preview"
-                                href={`#${encodeURIComponent(readingAnchor(reading))}`} onClick={event => {
-                                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                                    event.preventDefault();
-                                    setOpen(false);
-                                    onSelectReading(reading);
-                                }}>
+                                href={readingScheduleHref(reading, shulId)}>
                                 <span className="quick-start-preview-date">{reading.gregDate}</span>
                                 <h3>{reading.desc}<ReadingCardArrow /></h3>
                                 <span className="quick-start-preview-availability">{available.length} {available.length === 1 ? 'aliyah' : 'aliyot'} available</span>
@@ -107,14 +98,8 @@ export function QuickStart({ firstName, readings, loading, error, onSelectReadin
                         })}
                     </div> : <p className="quick-start-preview-status" role="status">No upcoming readings have open aliyot right now.</p>}
             </section>
-            <a className="quick-start-reveal" href="#full-schedule" onClick={event => {
-                const schedule = document.getElementById('full-schedule');
-                if (!schedule) return;
-                event.preventDefault();
-                schedule.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
-                schedule.focus({ preventScroll: true });
-            }}>
-                <span>Reveal Full Schedule</span>
+            <a className="quick-start-reveal" href={scheduleHref(shulId)}>
+                <span>View Full Schedule</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 640 640" fill="currentColor" aria-hidden="true">
                     <path d="M297.4 169.4C309.9 156.9 330.2 156.9 342.7 169.4L534.7 361.4C547.2 373.9 547.2 394.2 534.7 406.7C522.2 419.2 501.9 419.2 489.4 406.7L320 237.3L150.6 406.6C138.1 419.1 117.8 419.1 105.3 406.6C92.8 394.1 92.8 373.8 105.3 361.3L297.3 169.3z" />
                 </svg>

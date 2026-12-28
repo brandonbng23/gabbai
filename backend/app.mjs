@@ -532,9 +532,10 @@ export function createApp(database, {
         return res.json(getSchedule(year));
     });
 
-    app.get(['/', '/index.html'], (req, res) => {
-        const queryStart = req.originalUrl.indexOf('?');
-        res.set('Cache-Control', 'no-store').redirect(`/schedule${queryStart >= 0 ? req.originalUrl.slice(queryStart) : ''}`);
+    app.get(['/', '/index.html'], (_req, res) => {
+        res.sendFile(fileURLToPath(new URL('../frontend/dist/index.html', import.meta.url)), {
+            headers: { 'Cache-Control': 'no-store' },
+        });
     });
     app.get(['/login', '/login.html'], (_req, res) => res.redirect('/signin'));
     app.get(['/messages', '/messages/'], (_req, res) => {

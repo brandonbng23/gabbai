@@ -27,6 +27,8 @@ function Navbar({ user }: { user: User | null }): React.JSX.Element {
         };
     }, [accountOpen]);
     const next = window.location.pathname + window.location.search;
+    const shulId = user?.shulId ?? new URLSearchParams(window.location.search).get('shul');
+    const homeUrl = shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/';
     const signinUrl = `/signin?${new URLSearchParams({ next })}`;
     async function signout() {
         if (signingOut) return;
@@ -45,7 +47,7 @@ function Navbar({ user }: { user: User | null }): React.JSX.Element {
         <nav className="navbar navbar-expand-lg">
             <div className="container-fluid">
                 <span>
-                    <a className="navbar-brand" href="/">Gabbai</a>
+                    <a className="navbar-brand" href={homeUrl}>Gabbai</a>
                     <span className="vert-divider"></span>
                     <span className="dashboard-label">{user && !user.shulId ? 'My Account' : 'Dashboard'}</span>
                 </span>

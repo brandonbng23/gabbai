@@ -78,13 +78,18 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
 
     return (
         <div className="schedule">
-            {scheduleYears.length > 1 && <div className="schedule-year-filter">
-                <label htmlFor="schedule-year">Hebrew year</label>
-                <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
-                    <option value="all">All published years</option>
-                    {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
-                </select>
-            </div>}
+            <div className="schedule-toolbar">
+                <p className="schedule-result-count" role="status" aria-live="polite" aria-atomic="true">
+                    {filteredReadings.length} of {parshiyot.length} readings
+                </p>
+                {scheduleYears.length > 1 && <div className="schedule-year-filter">
+                    <label htmlFor="schedule-year">Hebrew year</label>
+                    <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
+                        <option value="all">All published years</option>
+                        {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
+                    </select>
+                </div>}
+            </div>
             <Filter
                 yearFilterActive={selectedYear !== 'all'}
                 onClearYear={() => setSelectedYear('all')}
