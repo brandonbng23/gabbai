@@ -31,7 +31,7 @@ export default function SchedulePage({ shulId, shulName, readings, loading, erro
         <header className="full-schedule-header">
             <div><p className="full-schedule-eyebrow">{shulName}</p><h1>Reading Schedule</h1>
                 <p>Browse published readings and find an aliyah by parsha, date, or book.</p></div>
-            <a className="schedule-home-link" href={shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/'}>← Back to Home</a>
+            <a className="schedule-home-link" href={shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/'}>← Back to Launchpad</a>
         </header>
         <div id="full-schedule" className="schedule-content" aria-label="Full schedule">
             {actions.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {actions.starError}</p>}

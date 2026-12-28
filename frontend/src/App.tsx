@@ -186,7 +186,7 @@ function App() {
                   loading={scheduleLoading} error={scheduleError}
                   currentUserId={withoutShul ? undefined : user?.id} onReadingCancelled={handleReadingCancelled}
                   {...(withoutShul ? {} : readingStars)} />
-              : <main className="page-message"><h1>Page not found</h1><a href="/">Go home</a></main>}
+              : <main className="page-message"><h1>Page not found</h1><a href="/">Go to Launchpad</a></main>}
             </div>
         </div>
           <Footer></Footer>

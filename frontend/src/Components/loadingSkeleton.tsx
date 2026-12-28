@@ -257,8 +257,8 @@ function ShulInformation() {
 }
 
 export function LoadingSkeleton({ variant = 'schedule', page = false, showDonation = false, guestRegistration = false }: { variant?: SkeletonVariant; page?: boolean; showDonation?: boolean; guestRegistration?: boolean }) {
-    if (page && variant === 'launch') return <main className="schedule-page launch-page skeleton-state" role="status" aria-label="Loading home" aria-busy="true">
-        <span className="visually-hidden">Loading home…</span>
+    if (page && variant === 'launch') return <main className="schedule-page launch-page skeleton-state" role="status" aria-label="Loading Launchpad" aria-busy="true">
+        <span className="visually-hidden">Loading Launchpad…</span>
         <div className="quick-start" aria-hidden="true">
             <div className="welcome-bar skeleton-welcome"><Block width="min(480px, 85%)" className="skeleton-title" /></div>
             <div className="quick-start-search skeleton-quick-start-search"><Block width="240px" className="skeleton-label" /><Block className="skeleton-input" /></div>
@@ -286,7 +286,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
             <section className="message-view"><LoadingSkeleton variant="message-view" /></section>
         </div>
     </main>;
-    const label = ({ launch: 'home', 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
+    const label = ({ launch: 'Launchpad', 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
         registration: 'registration details', users: 'shul users', readings: 'readings', messages: 'messages', 'message-view': 'message', 'message-thread': 'conversation', 'message-recipients': 'recipients' })[variant];
     const settingsPage = page && ['profile', 'settings', 'shul-management', 'user-settings', 'user-readings'].includes(variant);
     return <div className={`skeleton-state skeleton-state-${variant}${settingsPage ? ' account-page' : ''}${variant === 'shul' ? ' my-shul-page' : ''}`}
