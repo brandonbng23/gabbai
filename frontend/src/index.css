@@ -5206,7 +5206,6 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     font-family: Fustat, sans-serif;
 }
 .full-schedule-page {
-    container: full-schedule / inline-size;
     padding-top: 104px;
     gap: 24px;
 }
@@ -5232,9 +5231,6 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .full-schedule-page .no-results { grid-column: 1 / -1; }
 .launch-page .quick-start-reveal { flex-direction: row; gap: 10px; }
 .launch-page .quick-start-reveal svg { transform: rotate(90deg); }
-@container full-schedule (min-width: 1140px) {
-    .full-schedule-page .parshiyot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 540px) {
     .full-schedule-page { padding-top: 88px; }
     .schedule-toolbar .schedule-year-filter { width: 100%; }
