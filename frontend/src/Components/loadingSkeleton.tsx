@@ -144,26 +144,45 @@ function DonationBanner() {
     </div><Block width="130px" className="skeleton-input" /></div>;
 }
 
+function AnalyticsPlaceholder() {
+    return <div className="content-panel shul-analytics skeleton-analytics">
+        <div className="settings-section-header"><div className="skeleton-card-content"><Block width="140px" className="skeleton-title" /><Block width="280px" className="skeleton-label" /></div><Block width="140px" className="skeleton-input" /></div>
+        <Block width="190px" className="skeleton-label skeleton-analytics-period" />
+        <div className="analytics-metrics">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}>
+            <Block width="75%" className="skeleton-label" /><Block width="60px" className="skeleton-title" /><Block width="90%" className="skeleton-label" />
+        </div>)}</div>
+        <div className="analytics-dashboard">
+            <div className="analytics-main-column">
+                <div className="analytics-coverage-panel skeleton-card-content"><Block width="140px" />
+                    {Array.from({ length: 8 }, (_, index) => <div className="analytics-weeks" key={index}><div className="skeleton-actions"><Block width="45px" className="skeleton-label" /><Block width="65%" className="skeleton-label" /></div></div>)}
+                </div>
+                <div className="analytics-open-readings skeleton-card-content"><Block width="140px" />{Array.from({ length: 3 }, (_, index) => <Block width={index % 2 ? '75%' : '90%'} key={index} />)}</div>
+            </div>
+            <div className="analytics-side-column">
+                <div className="analytics-month-comparison skeleton-card-content"><Block width="170px" />
+                    <div className="analytics-month-selectors"><Block className="skeleton-input" /><Block className="skeleton-input" /></div>
+                    {Array.from({ length: 7 }, (_, index) => <div className="skeleton-comparison-row" key={index}>{Array.from({ length: 4 }, (_, cell) => <Block key={cell} />)}</div>)}
+                </div>
+            </div>
+        </div>
+                <div className="analytics-reader-panel skeleton-card-content"><Block width="140px" />
+                    {Array.from({ length: 4 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="25%" /><Block width="60%" /></div>)}
+                </div>
+                <div className="analytics-community">
+                    <div className="analytics-congregation skeleton-card-content"><Block width="110px" /><div className="analytics-roster">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}><Block className="skeleton-label" /><Block width="24px" /></div>)}</div></div>
+                    <div className="analytics-link-activity skeleton-card-content"><Block width="120px" />{Array.from({ length: 3 }, (_, index) => <div className="skeleton-list-row" key={index}><Block width="55%" className="skeleton-label" /><Block width="24px" /></div>)}</div>
+                </div>
+    </div>;
+
+}
+
 function Administration({ management }: { management: boolean }) {
     return <div className="account-page-content">
         <div className="skeleton-admin-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div>
         <div className="skeleton-admin-navigation">{Array.from({ length: management ? 5 : 4 }, (_, index) => <Block className="skeleton-input" key={index} />)}</div>
         <div className="account-page-sections">
             {management ? <>
-                <div className="content-panel skeleton-form">
-                    <div className="skeleton-panel-heading"><Block width="180px" className="skeleton-title" /><Block width="140px" className="skeleton-input" /></div>
-                    <dl className="analytics-metrics">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card-content" key={index}>
-                        <Block width="75%" className="skeleton-label" /><Block width="60px" className="skeleton-title" /><Block width="90%" className="skeleton-label" />
-                    </div>)}</dl>
-                    <div className="analytics-detail-grid">{Array.from({ length: 2 }, (_, index) => <div className="skeleton-card-content" key={index}>
-                        <Block width="65%" />{Array.from({ length: 5 }, (_, row) => <div className="skeleton-list-row" key={row}><Block width="25%" /><Block width="60%" /></div>)}
-                    </div>)}</div>
-                    <Block width="240px" /><Details count={3} />
-                    <div className="analytics-month-comparison skeleton-card-content"><Block width="240px" className="skeleton-title" />
-                        {Array.from({ length: 7 }, (_, index) => <div className="skeleton-comparison-row" key={index}>{Array.from({ length: 4 }, (_, cell) => <Block key={cell} />)}</div>)}
-                    </div>
-                    <Block width="140px" /><Details count={4} /><Block width="200px" /><Details count={3} />
-                </div>
+                <AnalyticsPlaceholder />
                 <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" />
                     <div className="schedule-year-controls">
                         <div className="skeleton-field"><Block width="90px" className="skeleton-label" /><Block width="190px" className="skeleton-input" /></div>

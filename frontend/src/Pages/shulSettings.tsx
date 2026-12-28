@@ -899,7 +899,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                     <div className="shul-admin-view" hidden={view !== 'management'}>
                     <ShulAnalytics schedule={schedule.filter(reading => !reading.privatePreview)} loading={scheduleLoading} error={scheduleError}
                         shulId={shul.id} active={view === 'management'} linkAnalytics={linkAnalytics}
-                        users={users} usersLoading={usersLoading} usersError={usersError} year={shul.scheduleCalendar?.currentYear ?? settings.hebYear} onSelectReading={revealReading} />
+                        users={users} usersLoading={usersLoading} usersError={usersError} onSelectReading={revealReading} />
                     <section className="content-panel" aria-labelledby="adjustments-heading">
                         <div className="settings-section-header">
                             <div><h2 id="adjustments-heading">Reading Adjustments</h2><p>Search for a reading. Then, manage its details, aliyot, and readers.</p></div>

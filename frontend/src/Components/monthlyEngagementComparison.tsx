@@ -3,6 +3,7 @@ import type { ParshaObj } from './parsha.tsx';
 import type { MonthlyEngagement } from '../../../core/monthlyEngagement.mts';
 import { monthLabel, previousMonth } from '../../../core/monthlyEngagement.mts';
 import { localToday } from '../scheduleHighlights.ts';
+import { AnalyticsEmptyState, AnalyticsLoading, AnalyticsUnavailable } from './analyticsFeedback.tsx';
 
 const metrics = [
     { key: 'assigned', label: 'Assigned aliyot' },
@@ -39,8 +40,8 @@ export function MonthlyEngagementComparison({ shulId, schedule, active }: { shul
     }, [first, second, shulId, schedule, active, attempt, validMonths]);
 
     return <section className="analytics-month-comparison" aria-labelledby="analytics-month-heading">
-        <div className="analytics-month-header"><div><h3 id="analytics-month-heading">Month-by-month engagement</h3>
-            <p>Compare full calendar months by reading date, including upcoming assignments. This comparison is independent of the look-ahead range.</p></div>
+        <div className="analytics-month-header"><div><h3 id="analytics-month-heading">Monthly engagement</h3>
+            <p>Compare full calendar months by reading date, independently of the look-ahead range.</p></div>
             <div className="analytics-month-selectors">
                 <div><label htmlFor="analytics-first-month">Month</label><input id="analytics-first-month" type="month" value={first}
                     min="0001-01" max="9999-12" required onChange={event => setFirst(event.target.value)} /></div>
@@ -48,8 +49,8 @@ export function MonthlyEngagementComparison({ shulId, schedule, active }: { shul
                     min="0001-01" max="9999-12" required onChange={event => setSecond(event.target.value)} /></div>
             </div>
         </div>
-        {!validMonths ? <div className="analytics-feedback">Choose two months to compare.</div>
-            : loading ? <div className="analytics-feedback" role="status">Loading month comparison…</div>
+        {!validMonths ? <AnalyticsEmptyState label="Select months">Choose two months to display their engagement figures.</AnalyticsEmptyState>
+            : loading ? <AnalyticsLoading>Month comparison…</AnalyticsLoading>
             : error ? <div className="analytics-feedback" role="alert">{error} <button type="button" className="settings-reset-btn" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
             : comparison && comparison.first.month === first && comparison.second.month === second && <>
                 <div className="analytics-comparison-table-wrap"><table className="analytics-comparison-table">
@@ -60,9 +61,10 @@ export function MonthlyEngagementComparison({ shulId, schedule, active }: { shul
                         const difference = a !== null && b !== null ? a - b : null;
                         const max = Math.max(a ?? 0, b ?? 0, 1);
                         return <tr key={metric.key}><th scope="row">{metric.label}</th>
-                            {[a, b].map((value, index) => <td key={index}><strong>{value === null ? '—' : `${value}${metric.key === 'coverage' ? '%' : ''}`}</strong>
-                                <span className={`analytics-comparison-bar analytics-comparison-bar-${index}`} aria-hidden="true" style={{ width: `${100 * (value ?? 0) / max}%` }} /></td>)}
-                            <td className="analytics-comparison-difference">{difference === null ? '—' : difference === 0 ? 'No change' : `${difference > 0 ? '+' : ''}${difference}${metric.key === 'coverage' ? ' pp' : ''}`}</td>
+                            {[a, b].map((value, index) => <td key={index}>{value === null ? <AnalyticsUnavailable /> : <>
+                                <strong>{value}{metric.key === 'coverage' ? '%' : ''}</strong>
+                                <span className={`analytics-comparison-bar analytics-comparison-bar-${index}`} aria-hidden="true" style={{ width: `${100 * value / max}%` }} /></>}</td>)}
+                            <td className="analytics-comparison-difference">{difference === null ? <AnalyticsUnavailable /> : <span className="analytics-data-value" title={difference === 0 ? 'No change' : undefined}>{difference > 0 ? '+' : ''}{difference}{metric.key === 'coverage' ? ' pp' : ''}</span>}</td>
                         </tr>;
                     })}</tbody>
                 </table></div>
