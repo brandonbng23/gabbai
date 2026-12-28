@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { ReadingStarIcon } from './readingStarButton.tsx';
 
 interface FilterProps {
     nameFilter: string;
@@ -61,13 +62,13 @@ export default function Filter({
         setStartDate('');
         setEndDate('');
         setBookFilter([]);
-        setStarredOnly(false);
     }
 
     function clearFilters(): void {
         onClearYear?.();
         setNameFilter('');
         setDateFilter('');
+        setStarredOnly(false);
         clearAdvancedFilters();
     }
 
@@ -85,6 +86,12 @@ export default function Filter({
                 <FilterField id="schedule-date" name="dateFilter" type="date"
                     label="Date" value={dateFilter} onChange={setDateFilter} />
                 <div className="filterButtons">
+                    {showStarredFilter && <button type="button" className="schedule-starred-filter"
+                        aria-label="Only parshiyot with starred aliyot" aria-pressed={starredOnly}
+                        title={starredOnly ? 'Show all parshiyot' : 'Show only starred parshiyot'}
+                        disabled={starredFilterDisabled} onClick={() => setStarredOnly(!starredOnly)}>
+                        <ReadingStarIcon starred={starredOnly} />
+                    </button>}
                     <button type="button" className="clear-button" onClick={clearFilters} disabled={!hasFilters}>
                         Clear filters
                     </button>
@@ -124,12 +131,6 @@ export default function Filter({
                             );
                         })}
                     </div>
-                    {showStarredFilter && <label className="schedule-starred-filter" htmlFor="schedule-starred-only">
-                        <input id="schedule-starred-only" name="starredOnly" type="checkbox"
-                            checked={starredOnly} disabled={starredFilterDisabled}
-                            onChange={event => setStarredOnly(event.target.checked)} />
-                        Only parshiyot with starred aliyot
-                    </label>}
                 </div>
             )}
 
