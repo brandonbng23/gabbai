@@ -4983,6 +4983,15 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .skeleton-donation-banner > div { flex: 1 1 240px; }
 .skeleton-donation-banner > .skeleton-input { max-width: 100%; }
 .skeleton-list { display: grid; gap: 12px; }
+.skeleton-member-description { flex: 1 1 280px; }
+.skeleton-users { min-width: 0; }
+.skeleton-users .list-heading { margin-bottom: 8px; border-bottom: 1px solid var(--settings-border); padding-bottom: 10px; height: auto; }
+.skeleton-users .user-card { pointer-events: none; }
+.skeleton-user-identity { display: flex; align-items: center; gap: 8px; }
+.skeleton-user-identity > .skeleton-avatar-small { flex-shrink: 0; }
+.skeleton-user-identity > .skeleton-block:last-child { flex-shrink: 1; }
+.skeleton-user-actions { display: flex; align-items: center; gap: clamp(4px, 1vw, 12px); }
+.skeleton-user-actions > .skeleton-block { flex-shrink: 1; }
 .skeleton-list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
 .skeleton-list-row .skeleton-block:not(.skeleton-avatar) { flex-shrink: 1; min-width: 0; }
 .skeleton-form-footer { display: grid; gap: 20px; }

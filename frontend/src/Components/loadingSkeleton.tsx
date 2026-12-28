@@ -79,7 +79,7 @@ function UpcomingReadings() {
 function Highlights() {
     return <div className="schedule-highlights skeleton-highlights">
         <Block width="120px" className="skeleton-title" />
-        <div className="highlight-row"><ul className="highlight-track">{Array.from({ length: 3 }, (_, index) => <li key={index}><div className="highlight-parsha-card skeleton-card-content">
+        <div className="highlight-row"><ul className="highlight-track">{Array.from({ length: 5 }, (_, index) => <li key={index}><div className="highlight-parsha-card skeleton-card-content">
             <Block width="40%" className="skeleton-label" /><Block width="75%" className="skeleton-title" />
             <Block width="95%" /><Block width="120px" className="skeleton-pill" /><Block width="85%" />
         </div></li>)}</ul></div>
@@ -103,6 +103,34 @@ function FormFooter() {
     return <div className="settings-form-footer skeleton-form-footer">
         <Block className="skeleton-change-log" />
         <div className="skeleton-panel-heading"><Block width="220px" className="skeleton-label" /><div className="skeleton-actions"><Block width="110px" className="skeleton-input" /><Block width="140px" className="skeleton-input" /></div></div>
+    </div>;
+}
+
+function Users() {
+    return <div className="skeleton-users">
+        <div className="list-heading">{['65%', '65%', '60%', '70%'].map((width, index) => <div key={index}><Block width={width} className="skeleton-label" /></div>)}</div>
+        {Array.from({ length: 4 }, (_, index) => <div className="user-card" key={index}>
+            <div className="skeleton-user-identity"><Block width="32px" className="skeleton-avatar-small" /><Block width={index % 2 ? '55%' : '70%'} /></div>
+            <div><Block width="85%" /></div>
+            <div><Block width="60%" className="skeleton-pill" /></div>
+            <div className="skeleton-user-actions">{Array.from({ length: 5 }, (_, action) => <Block width="20px" key={action} />)}</div>
+        </div>)}
+    </div>;
+}
+
+function UsersPanel() {
+    return <div className="content-panel">
+        <div className="settings-section-header"><div className="skeleton-card-content"><Block width="220px" className="skeleton-title" /><Block width="90%" className="skeleton-label" /></div></div>
+        <div className="member-creator">
+            <div className="member-creator-heading">
+                <div className="skeleton-card-content skeleton-member-description"><Block width="240px" className="skeleton-title" /><Block width="90%" className="skeleton-label" /></div>
+                <Block width="110px" className="skeleton-input" />
+            </div>
+        </div>
+        <div className="settings-users">
+            <div className="user-search skeleton-field"><Block width="160px" className="skeleton-label" /><Block className="skeleton-input" /></div>
+            <Users /><FormFooter />
+        </div>
     </div>;
 }
 
@@ -192,13 +220,13 @@ function Administration({ management }: { management: boolean }) {
                         <div className="skeleton-actions"><Block width="230px" className="skeleton-label" /><Block width="70px" className="skeleton-label" /></div>
                     </div>
                     <Details count={1} editable /><FormFooter />
-                </div><FormPanel fields={6} />
+                </div><UsersPanel />
                 <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Events /><Details count={6} /><Block className="skeleton-change-log" /></div>
                 <div className="content-panel skeleton-form"><Block width="140px" className="skeleton-title" /><Details count={2} /><Block className="skeleton-textarea" />
                     <Block width="38px" className="skeleton-toggle" /><div className="donation-highlight-preview"><div className="shul-event-card skeleton-card-content"><Block width="80%" /><Block /><Block width="90%" /></div></div>
                     <Block width="38px" className="skeleton-toggle" /><DonationBanner /><Block className="skeleton-change-log" />
                 </div>
-            </> : <><Profile personal /><FormPanel />
+            </> : <><Profile /><FormPanel /><FormPanel fields={8} />
                 <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" /><Notifications /></div>
                 <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Block width="85%" /><Block width="150px" className="skeleton-input" /></div>
             </>}
@@ -302,9 +330,8 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
                     <Profile personal={variant === 'user-settings'} />
                     {variant === 'profile' ? <ReadingStats /> : <Preferences />}
                 </div>
-            </div> : variant === 'users' || variant === 'readings' ? <div className="skeleton-list">
+            </div> : variant === 'users' ? <Users /> : variant === 'readings' ? <div className="skeleton-list">
                 {Array.from({ length: 4 }, (_, index) => <div className="skeleton-list-row" key={index}>
-                    {variant === 'users' && <Block className="skeleton-avatar skeleton-avatar-small" width="32px" />}
                     <Block width="30%" /><Block width="25%" /><Block width="15%" />
                 </div>)}
             </div> : variant === 'registration' ? <div className="skeleton-registration">
