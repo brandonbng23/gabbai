@@ -256,7 +256,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
         <div aria-hidden="true">
             {page && variant !== 'shul' && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
                 <div className="skeleton-card-content">
-                    {settingsPage && variant !== 'user-readings' && <Block width="140px" className="skeleton-label" />}
+                    {['profile', 'user-settings'].includes(variant) && <Block width="140px" className="skeleton-label" />}
                     <Block width="240px" className="skeleton-page-title" />
                     {['user-settings', 'settings', 'shul-management'].includes(variant) && <Block width="320px" />}
                 </div>

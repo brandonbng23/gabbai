@@ -751,7 +751,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         <div ref={page} className="account-page" tabIndex={-1}>
             <header className="account-page-header">
                 <div>
-                    <span className="section-eyebrow">MANAGE SHUL</span>
                     <h1>{view === 'management' ? 'Shul Management' : 'Shul Settings'}</h1>
                     <p>{view === 'management' ? 'Manage reading assignments, featured events, and your congregation.' : 'Set your shul’s details, reading traditions, and communication preferences.'}</p>
                 </div>
