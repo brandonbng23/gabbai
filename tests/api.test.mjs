@@ -9,7 +9,7 @@ async function setup(t, development, options = {}) {
     const db = openDatabase(':memory:');
     const shul = db.createShul({ name: 'API Shul', settings: { hebYear: 5788, il: true, a: 3 } });
     const user = db.createUser({ shulId: shul.id, firstName: 'Test', lastName: 'User', email: 'test@example.com', settings: { language: 'en' } });
-    const app = createApp(db, { development, devUserId: user.id, preview: false, ...options });
+    const app = createApp(db, { development, devUserId: user.id, preview: false, clock: () => new Date('2026-12-25T12:00:00Z'), ...options });
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(async () => {
@@ -294,7 +294,7 @@ test('reading and aliyah locks persist in schedules while keeping individual ove
     const otherReadings = await (await request(`/api/schedule?shul=${other.id}`)).json();
     assert.ok(otherReadings.every(item => !item.locked && item.lockedArr.every(value => !value)));
     db.updateShulSettings(shul.id, { hebYear: 5787 });
-    assert.ok((await load()).every(item => !item.locked && item.lockedArr.every(value => !value)));
+    assert.equal((await current()).lockedArr[7], true, 'Changing the legacy year setting cannot replace the rolling calendar or lose adjustments');
     db.updateShulSettings(shul.id, { hebYear: 5788, yontifs: { rh2: false } });
     assert.equal((await current()).lockedArr[7], true);
 });
@@ -333,7 +333,9 @@ test('shul admins can save contact information without changing reading settings
     for (const [key, value] of Object.entries(changes)) assert.equal(saved[key], value);
     assert.deepEqual(saved.settings, shul.settings);
     assert.deepEqual(db.getShul(shul.id), saved);
-    assert.deepEqual(await (await request(`/api/shuls/${shul.id}`)).json(), saved);
+    const { scheduleCalendar, ...loaded } = await (await request(`/api/shuls/${shul.id}`)).json();
+    assert.deepEqual(loaded, saved);
+    assert.equal(scheduleCalendar.currentYear, 5787);
     const cleared = await request(`/api/shuls/${shul.id}`, patchShul({ phone: '' }));
     assert.equal(cleared.status, 200);
     assert.equal(db.getShul(shul.id).phone, '');
@@ -491,10 +493,10 @@ test('frontend APIs return saved profiles and shul schedules', async t => {
     assert.deepEqual(await me.json(), user);
     const readings = await (await request(`/api/schedule?shul=${shul.id}`)).json();
     assert.ok(readings.length > 0);
-    assert.ok(readings.every(reading => reading.hDate.includes('5788')));
+    assert.ok(readings.every(reading => reading.hDate.includes('5787')));
     db.updateShulSettings(shul.id, { hebYear: 5787 });
     const updated = await (await request(`/api/schedule?shul=${shul.id}`)).json();
-    assert.ok(updated.every(reading => reading.hDate.includes('5787')));
+    assert.deepEqual(updated, readings, 'The calendar year advances by date, independently of the legacy year setting');
     assert.equal((await request('/api/shuls/missing')).status, 404);
     assert.equal((await request('/api/schedule?shul=missing')).status, 404);
     assert.equal((await request('/api/schedule?year=invalid')).status, 400);
@@ -602,7 +604,7 @@ test('manual occasions publish with locks, survive reload, preserve calendar tag
     assert.deepEqual(removed.occassions, original.occassions);
 });
 
-test('admin reader assignments publish atomically, respect locks and membership, and reload as ShulUser objects', async t => {
+test('admin reader assignments publish atomically on locked readings, respect membership, and reload as ShulUser objects', async t => {
     const { request, shul, user, db } = await setup(t, true);
     const path = `/api/shuls/${shul.id}/readings/locks`;
     const load = async () => (await (await request(`/api/schedule?shul=${shul.id}`)).json()).find(reading => reading.desc === 'Bereshit');
@@ -620,7 +622,8 @@ test('admin reader assignments publish atomically, respect locks and membership,
         assert.deepEqual(db.listReadingReaders(shul.id), []);
         assert.deepEqual(db.listReadingLocks(shul.id), []);
     }
-    assert.equal((await request(path, patchShul({ changes: [{ ...key, aliyah: 8, locked: true }, assignment] }))).status, 409);
+    assert.equal((await request(path, patchShul({ changes: [{ ...key, aliyah: 8, locked: true }, assignment] }))).status, 200);
+    assert.equal((await load()).lockedArr[7], true);
     const response = await request(path, patchShul({ changes: [assignment, { ...key, manualOccasions: ['Birthday'] }] }));
     assert.equal(response.status, 200);
     const [updated] = await response.json();
@@ -632,9 +635,14 @@ test('admin reader assignments publish atomically, respect locks and membership,
     assert.equal((await load()).readers[7].firstName, 'Joshua');
     assert.equal((await request(path, patchShul({ changes: [{ ...assignment, readerId: user.id }] }))).status, 200);
     assert.equal((await load()).readers[7].id, user.id);
+    assert.equal((await request(path, patchShul({ changes: [{ ...key, locked: true }] }))).status, 200);
     assert.equal((await request(path, patchShul({ changes: [{ ...assignment, readerId: null }] }))).status, 200);
     assert.equal((await load()).readers[7], null);
+    assert.equal((await load()).locked, true);
     assert.equal((await request(path, patchShul({ changes: [assignment] }))).status, 200);
+    assert.equal((await load()).readers[7].id, reader.id);
+    assert.equal((await load()).locked, true);
+    assert.equal((await load()).lockedArr[7], true);
     db.updateUser(reader.id, { shulId: other.id });
     assert.equal((await load()).readers[7], null, 'Transferred members must not remain visible on the old shul schedule');
 });

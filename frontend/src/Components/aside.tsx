@@ -8,9 +8,10 @@ function Aside({ user, collapsed, onToggle }: {
     onToggle: () => void;
 }): React.JSX.Element {
     const role = user?.role;
+    const withoutShul = Boolean(user && !user.shulId);
 
     const items = [
-        {text: "Schedule",
+        {text: withoutShul ? "Find a Shul" : "Schedule",
          icon: (
             <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M224 64C241.7 64 256 78.3 256 96L256 128L384 128L384 96C384 78.3 398.3 64 416 64C433.7 64 448 78.3 448 96L448 128L480 128C515.3 128 544 156.7 544 192L544 480C544 515.3 515.3 544 480 544L160 544C124.7 544 96 515.3 96 480L96 192C96 156.7 124.7 128 160 128L192 128L192 96C192 78.3 206.3 64 224 64zM224 320C206.3 320 192 334.3 192 352L192 416C192 433.7 206.3 448 224 448L288 448C305.7 448 320 433.7 320 416L320 352C320 334.3 305.7 320 288 320L224 320z"/></svg>
          ),
@@ -51,7 +52,7 @@ function Aside({ user, collapsed, onToggle }: {
                     <span className="sidebar-text">Collapse</span>
                 </button>
                 <div className="sidebar-top">
-                        {items.map(i => (
+                        {items.filter(i => !withoutShul || i.link !== '/shul').map(i => (
                             <SidebarItem key={i.text} text={i.text} icon={i.icon} link={i.link} active={i.active} />
                         ))}
                 </div>
@@ -60,10 +61,10 @@ function Aside({ user, collapsed, onToggle }: {
                     <>
                         <div className="divider"></div>
 
-                        {role === "admin" ? <div className="sidebar-item mx-2">
-                            <a className="icon-link sidebar-bottom-link" href="/shulSettings"
+                        {role === "admin" && user?.shulId ? <div className="sidebar-item mx-2">
+                            <a className="icon-link sidebar-bottom-link" href="/shulManagement"
                                 aria-label="Manage Shul" title="Manage Shul"
-                                aria-current={window.location.pathname.replace(/\/$/, '') === '/shulSettings' ? 'page' : undefined}>
+                                aria-current={['/shulManagement', '/shulSettings'].includes(window.location.pathname.replace(/\/$/, '')) ? 'page' : undefined}>
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M102.8 57.3C108.2 51.9 116.6 51.1 123 55.3L241.9 134.5C250.8 140.4 256.1 150.4 256.1 161.1L256.1 210.7L346.9 301.5C380.2 286.5 420.8 292.6 448.1 320L574.2 446.1C592.9 464.8 592.9 495.2 574.2 514L514.1 574.1C495.4 592.8 465 592.8 446.2 574.1L320.1 448C292.7 420.6 286.6 380.1 301.6 346.8L210.8 256L161.2 256C150.5 256 140.5 250.7 134.6 241.8L55.4 122.9C51.2 116.6 52 108.1 57.4 102.7L102.8 57.3zM247.8 360.8C241.5 397.7 250.1 436.7 274 468L179.1 563C151 591.1 105.4 591.1 77.3 563C49.2 534.9 49.2 489.3 77.3 461.2L212.7 325.7L247.9 360.8zM416.1 64C436.2 64 455.5 67.7 473.2 74.5C483.2 78.3 485 91 477.5 98.6L420.8 155.3C417.8 158.3 416.1 162.4 416.1 166.6L416.1 208C416.1 216.8 423.3 224 432.1 224L473.5 224C477.7 224 481.8 222.3 484.8 219.3L541.5 162.6C549.1 155.1 561.8 156.9 565.6 166.9C572.4 184.6 576.1 203.9 576.1 224C576.1 267.2 558.9 306.3 531.1 335.1L482 286C448.9 253 403.5 240.3 360.9 247.6L304.1 190.8L304.1 161.1L303.9 156.1C303.1 143.7 299.5 131.8 293.4 121.2C322.8 86.2 366.8 64 416.1 63.9z"/></svg>
                                 <span className="sidebar-text">Manage Shul</span>
                             </a>

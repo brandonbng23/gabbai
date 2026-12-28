@@ -88,7 +88,7 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                                 placeholder="e.g. 'Pinchas' or 'Pesach'" autoComplete="off"
                                 onChange={event => setQuery(event.target.value)} />
                         </div>
-                        <a href={`/userView?${new URLSearchParams({ user: reader.id })}`}>View profile →</a>
+                        <a href={ownReadings && !user.shulId ? '/userSettings' : `/userView?${new URLSearchParams({ user: reader.id })}`}>{ownReadings && !user.shulId ? 'My Account →' : 'View profile →'}</a>
                     </div>
                     {guestError && <p className="user-readings-error" role="alert">Guest registrations could not be loaded. {guestError}</p>}
                     {ownReadings && starError && <p className="user-readings-error" role="alert">Starred readings could not be loaded. {starError}</p>}
@@ -96,7 +96,7 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                     {ownReadings && view === 'starred' && <p className="user-readings-filter-note">Your private short list. A starred reading is not reserved or registered in your name and is not an upcoming or completed reading.</p>}
                     {ownReadings && view === 'guest' && <p className="user-readings-filter-note">Bookings made while signed in using the guest form. These do not count toward your activity or statistics.</p>}
                     <p className="user-readings-notice" role="status">{notice}</p>
-                    {ownReadings && view === 'starred' && !starredReadings && !starError ? <p role="status">Loading starred readings…</p>
+                    {ownReadings && view === 'starred' && !starredReadings && !starError ? <LoadingSkeleton variant="reading-cards" />
                     : ownReadings && view === 'starred' && starError ? null
                     : visible.length > 0 ? <div className="user-readings-list">
                         {visible.map(reading => <ReadingCard key={`${'shulId' in reading ? reading.shulId : 'profile'}-${reading.dateString}-${reading.desc}-${reading.aliyah}`}
@@ -105,8 +105,8 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                             onReadingStarred={ownReadings && view === 'starred' ? onReadingStarred : undefined}
                             onCancelReading={ownReadings && view !== 'starred' && !isGuestReading(reading) && user.shulId && reading.dateString >= today ? removeReading : undefined} />)}
                     </div> : <div className="user-readings-empty">
-                        <p>{query.trim() ? 'No readings match your search.' : view === 'starred' ? 'No starred readings yet. Tap a star in the schedule to save a reading.' : view === 'guest' ? 'No guest registrations linked to your account.' : view === 'all' ? 'No readings assigned yet.' : `No ${view} readings.`}</p>
-                        {ownReadings && <a href="/schedule">← Browse the schedule</a>}
+                        <p>{query.trim() ? 'No readings match your search.' : view === 'starred' ? user.shulId ? 'No starred readings yet. Tap a star in the schedule to save a reading.' : 'No saved starred readings.' : view === 'guest' ? 'No guest registrations linked to your account.' : view === 'all' ? 'No readings assigned yet.' : `No ${view} readings.`}</p>
+                        {ownReadings && <a href="/schedule">{user.shulId ? '← Browse the schedule' : 'Join or Start a Shul'}</a>}
                     </div>}
                 </section>
             </div>}

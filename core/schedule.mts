@@ -148,6 +148,9 @@ export class Schedule {
         // For viewing descriptions as provided by HebCal
         for (let ev of rawCal) {
             let desc = ev.getDesc().toLowerCase();
+            // The eve of a festival is not a festival reading. A Shabbat on
+            // that date already has its own weekly ParshaEvent.
+            if (desc.startsWith('erev ')) continue;
 
             // Adding readings for Shabbatot to calendar
             if (desc.includes("parashat")) {

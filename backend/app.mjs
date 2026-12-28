@@ -2,18 +2,22 @@ import express from "express";
 import { installAuthentication } from './authentication.mjs';
 import { installMessaging } from './messages.mjs';
 import { createGmailMailer } from './gmail.mjs';
+import { installEventRoutes } from './events.mjs';
+import { installAnalyticsRoutes } from './analytics.mjs';
 import { createNotificationService, installNotificationRoutes } from './notifications.mjs';
 import { fileURLToPath } from "node:url";
-import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getShulSchedule } from "./schedule.mjs";
+import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getReleasedShulSchedule } from "./schedule.mjs";
 import { openDatabase } from "./database/index.mjs";
 import { ensureDemoUser } from "./database/demo.mjs";
 import { validateKeys } from "./database/settings.mjs";
 import { decodePicture, maxPictureBytes } from './pictures.mjs';
+import { shulScheduleCalendar } from './scheduleRelease.mjs';
 import { userTitles } from '../interfaces/titles.mts';
 
 export function createApp(database, {
     development = process.env.NODE_ENV === "development",
     devUserId = process.env.GABBAI_DEV_USER_ID,
+    clock = () => new Date(),
     preview = process.env.GABBAI_PREVIEW_MODE?.trim().toLowerCase() === "true",
 } = {}) {
     database ??= openDatabase(process.env.GABBAI_DATABASE_PATH || (preview
@@ -22,10 +26,13 @@ export function createApp(database, {
     const fallbackUserId = preview ? ensureDemoUser(database).id : development ? devUserId : undefined;
     const app = express();
     app.locals.database = database;
+    app.locals.scheduleClock = clock;
     app.locals.mailer = createGmailMailer(preview ? { env: {} } : undefined);
 
     app.use(express.json({ limit: '2mb' }));
-    installAuthentication(app, database, { development, preview, fallbackUserId });
+    installAuthentication(app, database, { development, preview, fallbackUserId, clock: () => app.locals.scheduleClock() });
+    installEventRoutes(app, database);
+    installAnalyticsRoutes(app, database);
     installMessaging(app, database);
     installNotificationRoutes(app, database, { emailEnabled: () => app.locals.mailer.enabled && !preview });
     app.locals.notifications = createNotificationService({ database, mailer: app.locals.mailer, preview });
@@ -95,9 +102,10 @@ export function createApp(database, {
     });
 
     app.get("/api/shuls/:id", (req, res) => {
+        res.set('Cache-Control', 'no-store');
         const shul = app.locals.database.getShul(req.params.id);
         if (!shul) return res.status(404).json({ error: "Shul not found" });
-        return res.json(shul);
+        return res.json({ ...shul, scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) });
     });
 
     app.post("/api/shuls/:id/readings/register", (req, res, next) => {
@@ -123,7 +131,7 @@ export function createApp(database, {
             const result = database.registerReading(req.params.id, { dateString, desc, aliyah, guest, emailConfirmation,
                 emailEnabled: app.locals.mailer.enabled && !preview,
                 readerId: guest ? req.sessionUserId ?? undefined : user?.id }, () => {
-                const reading = getShulSchedule(database, req.params.id)
+                const reading = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock() })
                     .find(item => item.dateString === dateString && item.desc === desc);
                 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
                 if (!reading) fail(404, 'Reading not found in this shul’s current schedule.');
@@ -172,7 +180,7 @@ export function createApp(database, {
         }
         if (!app.locals.database.getShul(req.params.id)) return res.status(404).json({ error: "Shul not found" });
         return res.json(app.locals.database.listShulUsers(req.params.id).map(
-            ({ id, firstName, lastName, email, role, title, pictureUrl, assignedReadings }) => ({ id, firstName, lastName, email, role, title, assignedReadings, ...(pictureUrl ? { pictureUrl } : {}) })
+            ({ id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen }) => ({ id, firstName, lastName, email, role, title, assignedReadings, frozen, ...(pictureUrl ? { pictureUrl } : {}) })
         ));
     });
 
@@ -198,12 +206,12 @@ export function createApp(database, {
             if (!Array.isArray(req.body.changes) || !req.body.changes.length || req.body.changes.length > 1000)
                 throw new TypeError('Provide between 1 and 1000 user changes.');
             const changes = req.body.changes.map(change => {
-                validateKeys(change, ['userId', 'role', 'previousRole', 'profile', 'previousProfile', 'picture', 'previousPictureUrl'], 'user change');
+                validateKeys(change, ['userId', 'role', 'previousRole', 'profile', 'previousProfile', 'picture', 'previousPictureUrl', 'frozen', 'previousFrozen'], 'user change');
                 return { ...change, ...('picture' in change ? { picture: decodePicture(change.picture) } : {}) };
             });
             const users = database.updateShulUsers(req.params.id, actor.id, changes);
-            return res.json(users.map(({ id, firstName, lastName, email, role, title, pictureUrl, assignedReadings }) =>
-                ({ id, firstName, lastName, email, role, title, assignedReadings, ...(pictureUrl ? { pictureUrl } : {}) })));
+            return res.json(users.map(({ id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen }) =>
+                ({ id, firstName, lastName, email, role, title, assignedReadings, frozen, ...(pictureUrl ? { pictureUrl } : {}) })));
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             if (error.message?.includes('UNIQUE constraint failed: users.email'))
@@ -225,6 +233,19 @@ export function createApp(database, {
         return res.json(version);
     });
 
+    app.delete('/api/shuls/:id', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in again before disbanding your shul.' });
+        try {
+            database.disbandShul(req.params.id, req.sessionUserId, req.body);
+            return res.status(204).end();
+        } catch (error) {
+            if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            if (error.status) return res.status(error.status).json({ error: error.message });
+            return next(error);
+        }
+    });
+
     app.patch("/api/shuls/:id", (req, res, next) => {
         res.set("Cache-Control", "no-store");
         const user = req.currentUserId ? app.locals.database.getUser(req.currentUserId) : null;
@@ -236,7 +257,7 @@ export function createApp(database, {
             return res.status(404).json({ error: "Shul not found" });
         }
         try {
-            validateKeys(req.body, ['name', 'websiteUrl', 'donationUrl', 'email', 'phone', 'address', 'torahServiceDay', 'torahServiceTime', 'picture'], 'shul');
+            validateKeys(req.body, ['name', 'websiteUrl', 'donationUrl', 'email', 'phone', 'address', 'torahServiceDay', 'torahServiceTime', 'donationButtonText', 'donationHeadline', 'donationMessage', 'donationHighlightEnabled', 'donationBannerEnabled', 'picture'], 'shul');
             return res.json(app.locals.database.updateShul(req.params.id, { ...req.body, ...('picture' in req.body ? { picture: decodePicture(req.body.picture) } : {}) }));
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
@@ -276,7 +297,7 @@ export function createApp(database, {
             if (!Array.isArray(changes) || changes.length === 0 || changes.length > 1000) {
                 return res.status(400).json({ error: "Provide between 1 and 1000 reading lock changes" });
             }
-            const schedule = getShulSchedule(app.locals.database, req.params.id);
+            const schedule = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock(), preview: true });
             const readings = new Map(schedule.map(reading => [JSON.stringify([reading.dateString, reading.desc]), reading]));
             for (const change of changes) {
                 if (!change || typeof change !== 'object' || !('aliyahCount' in change)) continue;
@@ -294,7 +315,7 @@ export function createApp(database, {
             const seen = new Set();
             const affected = new Set();
             for (const change of changes) {
-                validateKeys(change, 'aliyahCount' in change ? ['dateString', 'desc', 'aliyahCount'] : 'readerId' in change ? ['dateString', 'desc', 'aliyah', 'readerId'] : 'note' in change ? ['dateString', 'desc', 'aliyah', 'note'] : 'manualOccasions' in change ? ['dateString', 'desc', 'manualOccasions'] : ['dateString', 'desc', 'aliyah', 'locked'], 'reading adjustment');
+                validateKeys(change, 'aliyahCount' in change ? ['dateString', 'desc', 'aliyahCount'] : 'readerId' in change ? ['dateString', 'desc', 'aliyah', 'readerId', 'guest'] : 'note' in change ? ['dateString', 'desc', 'aliyah', 'note'] : 'manualOccasions' in change ? ['dateString', 'desc', 'manualOccasions'] : ['dateString', 'desc', 'aliyah', 'locked'], 'reading adjustment');
                 const { dateString, desc, aliyah, locked } = change;
                 if (typeof dateString !== 'string' || typeof desc !== 'string' || (!('aliyahCount' in change) && !('manualOccasions' in change) && !('readerId' in change) && !('note' in change) && typeof locked !== 'boolean')
                     || (aliyah !== undefined && (!Number.isInteger(aliyah) || aliyah < 1 || aliyah > 9))) {
@@ -321,20 +342,14 @@ export function createApp(database, {
                 }
                 affected.add(key);
             }
-            for (const change of changes.filter(item => 'readerId' in item && item.readerId !== null)) {
-                const reading = readings.get(JSON.stringify([change.dateString, change.desc]));
-                const lockChanges = changes.filter(item => item.dateString === change.dateString && item.desc === change.desc && 'locked' in item);
-                const whole = lockChanges.find(item => item.aliyah === undefined)?.locked ?? reading.locked;
-                const slot = lockChanges.find(item => item.aliyah === change.aliyah)?.locked ?? reading.lockedArr[change.aliyah - 1];
-                if (whole || slot) return res.status(409).json({ error: "Unlock the aliyah before assigning a reader" });
-            }
             // Validate every change before the repository commits the batch atomically.
             app.locals.database.setReadingLocks(req.params.id, changes);
-            const updated = getShulSchedule(app.locals.database, req.params.id)
+            const updated = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock(), preview: true })
                 .filter(reading => affected.has(JSON.stringify([reading.dateString, reading.desc])));
             return res.json(batch ? updated : updated[0]);
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            if (error.status) return res.status(error.status).json({ error: error.message });
             return next(error);
         }
     }
@@ -353,23 +368,23 @@ export function createApp(database, {
         if (!target || target.shulId !== viewer.shulId)
             return res.status(404).json({ error: 'User not found.' });
         const { id, firstName, lastName, hebrewName, title, pictureUrl, role } = target;
+        const assignedReadings = getAssignedReadingDetails(database, target, { now: app.locals.scheduleClock(), preview: viewer.role === 'admin' });
         return res.json({ id, firstName, lastName, hebrewName, title, role,
             ...(pictureUrl ? { pictureUrl } : {}),
             shulName: database.getShul(target.shulId).name,
-            assignedReadings: getAssignedReadingDetails(database, target),
-            assignedReadingCount: target.assignedReadings.length });
+            assignedReadings, assignedReadingCount: assignedReadings.length });
     });
 
     app.get('/api/me/guest-readings', (req, res) => {
         res.set('Cache-Control', 'no-store');
         if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to view your guest registrations.' });
-        return res.json(getGuestReadingDetails(database, req.sessionUserId));
+        return res.json(getGuestReadingDetails(database, req.sessionUserId, { now: app.locals.scheduleClock() }));
     });
 
     app.get('/api/me/starred-readings', (req, res) => {
         res.set('Cache-Control', 'no-store');
         if (!req.currentUserId) return res.status(401).json({ error: 'Sign in to view your starred readings.' });
-        return res.json(getStarredReadingDetails(database, req.currentUserId));
+        return res.json(getStarredReadingDetails(database, req.currentUserId, { now: app.locals.scheduleClock() }));
     });
 
     function saveReadingStar(req, res, next) {
@@ -389,7 +404,7 @@ export function createApp(database, {
             let reading;
             if (starred) {
                 if (shulId !== user.shulId) return res.status(403).json({ error: 'Choose a reading from your shul.' });
-                reading = getShulSchedule(database, shulId)
+                reading = getReleasedShulSchedule(database, shulId, { now: app.locals.scheduleClock() })
                     .find(item => item.dateString === dateString && item.desc === desc);
                 if (!reading) return res.status(404).json({ error: 'Reading not found in your shul’s schedule.' });
                 const psukim = reading.psukim[aliyah - 1];
@@ -417,7 +432,7 @@ export function createApp(database, {
         }
         const user = app.locals.database.getUser(userId);
         if (!user) return res.status(404).json({ error: "Current user not found" });
-        return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+        return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
     });
 
     app.patch('/api/me/significant-portions', (req, res, next) => {
@@ -427,7 +442,7 @@ export function createApp(database, {
         try {
             validateKeys(req.body, ['portions'], 'significant parshiyot');
             const user = database.setSignificantPortions(req.currentUserId, req.body.portions);
-            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             return next(error);
@@ -448,7 +463,7 @@ export function createApp(database, {
             if ('title' in req.body && req.body.title !== '' && !userTitles.includes(req.body.title))
                 throw new TypeError('Choose a title from the list.');
             const user = database.updateUser(req.currentUserId, { ...req.body, ...('picture' in req.body ? { picture: decodePicture(req.body.picture) } : {}) });
-            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             if (error.message?.includes('UNIQUE constraint failed: users.email'))
@@ -463,6 +478,34 @@ export function createApp(database, {
         });
     });
 
+    app.get('/api/shuls/:id/schedule-years', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!database.getShul(req.params.id)) return res.status(404).json({ error: 'Shul not found.' });
+        return res.json(shulScheduleCalendar(database, req.params.id, app.locals.scheduleClock()));
+    });
+
+    app.patch('/api/shuls/:id/schedule-years/:year', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        const actor = req.currentUserId ? database.getUser(req.currentUserId) : null;
+        if (!actor) return res.status(401).json({ error: 'Sign in to change the publication date.' });
+        if (actor.role !== 'admin' || actor.shulId !== req.params.id)
+            return res.status(403).json({ error: 'Only this shul’s administrators can change its publication dates.' });
+        if (!database.getShul(req.params.id)) return res.status(404).json({ error: 'Shul not found.' });
+        try {
+            validateKeys(req.body, ['congregationDate'], 'schedule publication');
+            const year = Number(req.params.year);
+            const now = app.locals.scheduleClock();
+            const calendar = shulScheduleCalendar(database, req.params.id, now);
+            if (!Number.isInteger(year) || !calendar.years.some(entry => entry.year === year))
+                throw new TypeError('Choose the current or next Hebrew year.');
+            database.setSchedulePublicationDate(req.params.id, year, req.body.congregationDate);
+            return res.json(shulScheduleCalendar(database, req.params.id, now));
+        } catch (error) {
+            if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            return next(error);
+        }
+    });
+
     app.get("/api/schedule", (req, res) => {
         res.set("Cache-Control", "no-store");
         const year = req.query.year === undefined ? undefined : Number(req.query.year);
@@ -473,7 +516,18 @@ export function createApp(database, {
         if (shulId !== undefined) {
             if (typeof shulId !== "string") return res.status(400).json({ error: "Invalid shul ID" });
             if (!app.locals.database.getShul(shulId)) return res.status(404).json({ error: "Shul not found" });
-            return res.json(getShulSchedule(app.locals.database, shulId, year));
+            if (req.query.preview !== undefined && !['true', 'false'].includes(req.query.preview))
+                return res.status(400).json({ error: 'Invalid schedule preview.' });
+            const privatePreview = req.query.preview === 'true';
+            const viewer = req.currentUserId ? database.getUser(req.currentUserId) : null;
+            if (privatePreview && (!viewer || viewer.role !== 'admin' || viewer.shulId !== shulId))
+                return res.status(403).json({ error: 'Only this shul’s administrators can preview its next schedule.' });
+            try {
+                return res.json(getReleasedShulSchedule(database, shulId, { year, preview: privatePreview, now: app.locals.scheduleClock() }));
+            } catch (error) {
+                if (error.status) return res.status(error.status).json({ error: error.message });
+                throw error;
+            }
         }
         return res.json(getSchedule(year));
     });
@@ -496,7 +550,7 @@ export function createApp(database, {
     }));
 
     // The registration URL renders a page in the React app, including on refresh.
-    app.get(["/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
+    app.get(["/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shulManagement", "/shulManagement/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
         res.sendFile(fileURLToPath(new URL("../frontend/dist/index.html", import.meta.url)), {
             headers: { 'Cache-Control': 'no-store' },
         });

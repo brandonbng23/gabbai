@@ -1,6 +1,8 @@
+import { defaultDonationSettings, validateDonationDisplaySettings } from '../../interfaces/donation.mts';
 import { validatePicture } from '../pictures.mjs';
 import { validateAliyahNote } from '../../interfaces/readingNote.mts';
 import { validateSignificantPortions } from '../../interfaces/significantPortions.mts';
+import { createEventRepository } from './events.mjs';
 import { parshaForSignificantDate } from '../../core/significantDate.mts';
 import { userTitles } from '../../interfaces/titles.mts';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,9 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { defaultShulSettings, mergeShulSettings, serializeUserSettings, validateKeys } from './settings.mjs';
 import { createMessagingRepository } from './messages.mjs';
 import { createNotificationRepository } from './notifications.mjs';
+import { earliestPublicationDate } from '../scheduleRelease.mjs';
 
 export const defaultDatabasePath = fileURLToPath(new URL('../../data/gabbai.sqlite', import.meta.url));
-const shulFields = ['name', 'websiteUrl', 'donationUrl', 'email', 'phone', 'address', 'torahServiceDay', 'torahServiceTime'];
+const shulFields = ['name', 'websiteUrl', 'donationUrl', 'email', 'phone', 'address', 'torahServiceDay', 'torahServiceTime', 'donationButtonText', 'donationHeadline', 'donationMessage', 'donationHighlightEnabled', 'donationBannerEnabled'];
 const userFields = ['shulId', 'firstName', 'lastName', 'hebrewName', 'email', 'phone', 'role', 'title'];
 
 function normalizeShulCode(value) {
@@ -61,8 +64,12 @@ function shulValues(input) {
     if (!['Friday', 'Saturday'].includes(day)) throw new TypeError('Torah service day must be Friday or Saturday.');
     if (typeof time !== 'string' || (time !== '' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)))
         throw new TypeError('Choose a valid Torah service time.');
-    const normalized = { ...input, torahServiceDay: day, torahServiceTime: time };
-    return shulFields.map(key => text(normalized[key] ?? (key === 'name' ? undefined : ''), key, key === 'name'));
+    const donationButtonText = text(input.donationButtonText ?? 'Make a donation', 'Donation button text', true);
+    if (donationButtonText.length > 60) throw new TypeError('Donation button text cannot exceed 60 characters.');
+    const donation = validateDonationDisplaySettings(Object.fromEntries(Object.keys(defaultDonationSettings).filter(key => Object.hasOwn(input, key)).map(key => [key, input[key]])));
+    const normalized = { ...input, ...donation, torahServiceDay: day, torahServiceTime: time, donationButtonText };
+    return shulFields.map(key => ['donationHighlightEnabled', 'donationBannerEnabled'].includes(key)
+        ? Number(normalized[key]) : text(normalized[key] ?? (key === 'name' ? undefined : ''), key, key === 'name'));
 }
 
 function userValues(input) {
@@ -79,7 +86,9 @@ function pictureUrl(kind, id, version) {
 
 function decodeShul(row) {
     if (!row) return null;
-    return { id: row.id, code: row.join_code, name: row.name, websiteUrl: row.website_url, donationUrl: row.donation_url,
+    return { id: row.id, code: row.join_code, name: row.name, websiteUrl: row.website_url, donationUrl: row.donation_url, donationButtonText: row.donation_button_text,
+        donationHeadline: row.donation_headline, donationMessage: row.donation_message,
+        donationHighlightEnabled: Boolean(row.donation_highlight_enabled), donationBannerEnabled: Boolean(row.donation_banner_enabled),
         email: row.email, phone: row.phone, address: row.address,
         torahServiceDay: row.torah_service_day, torahServiceTime: row.torah_service_time,
         ...(row.picture_version ? { pictureUrl: pictureUrl('shuls', row.id, row.picture_version) } : {}),
@@ -89,7 +98,7 @@ function decodeShul(row) {
 function decodeUser(row) {
     if (!row) return null;
     return { id: row.id, shulId: row.shul_id, firstName: row.first_name, lastName: row.last_name,
-        hebrewName: row.hebrew_name, email: row.email, phone: row.phone, role: row.role, title: row.title,
+        hebrewName: row.hebrew_name, email: row.email, phone: row.phone, role: row.role, title: row.title, frozen: Boolean(row.frozen),
         ...(row.picture_version ? { pictureUrl: pictureUrl('users', row.id, row.picture_version) } : {}),
         assignedReadings: JSON.parse(row.assigned_readings_json ?? '[]'),
         settings: JSON.parse(row.settings_json), createdAt: row.created_at, updatedAt: row.updated_at };
@@ -120,7 +129,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = OFF');
         transaction(() => {
             const version = db.prepare('SELECT max(version) AS version FROM schema_migrations').get().version ?? 0;
-            if (version > 30) throw new Error('Database schema is newer than this application');
+            if (version > 36) throw new Error('Database schema is newer than this application');
             if (version < 1) {
                 db.exec(readFileSync(new URL('./migrations/001_profiles.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(1);
@@ -253,6 +262,35 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     db.exec(readFileSync(new URL('./migrations/030_torah_service_time.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(30);
             }
+            if (version < 31) {
+                if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'frozen'))
+                    db.exec(readFileSync(new URL('./migrations/031_frozen_accounts.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(31);
+            }
+            if (version < 32) {
+                db.exec(readFileSync(new URL('./migrations/032_shul_events.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(32);
+            }
+            if (version < 33) {
+                db.exec(readFileSync(new URL('./migrations/033_shul_link_analytics.sql', import.meta.url), 'utf8'));
+                if (!db.prepare('PRAGMA table_info(shul_events)').all().some(column => column.name === 'registration_clicks'))
+                    db.exec('ALTER TABLE shul_events ADD COLUMN registration_clicks INTEGER NOT NULL DEFAULT 0 CHECK (registration_clicks >= 0)');
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(33);
+            }
+            if (version < 34) {
+                if (!db.prepare('PRAGMA table_info(shuls)').all().some(column => column.name === 'donation_button_text'))
+                    db.exec(readFileSync(new URL('./migrations/034_donation_button_text.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(34);
+            }
+            if (version < 35) {
+                if (!db.prepare('PRAGMA table_info(shuls)').all().some(column => column.name === 'donation_headline'))
+                    db.exec(readFileSync(new URL('./migrations/035_donation_display.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(35);
+            }
+            if (version < 36) {
+                db.exec(readFileSync(new URL('./migrations/036_schedule_publication_dates.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(36);
+            }
         });
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = ON');
     } catch (error) {
@@ -269,6 +307,33 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         FROM users u JOIN user_settings p ON p.user_id = u.id LEFT JOIN user_pictures pic ON pic.user_id = u.id`;
     const getShul = id => decodeShul(db.prepare(`${shulQuery} WHERE s.id = ?`).get(id));
     const getUser = id => decodeUser(db.prepare(`${userQuery} WHERE u.id = ?`).get(id));
+    function insertShul(input) {
+        validateKeys(input, [...shulFields, 'settings'], 'shul');
+        const values = shulValues(input);
+        const settings = mergeShulSettings(defaultShulSettings(input.settings?.hebYear), input.settings ?? {});
+        const id = randomUUID();
+        db.prepare(`INSERT INTO shuls (id, name, website_url, donation_url, email, phone, address, torah_service_day, torah_service_time, donation_button_text, donation_headline, donation_message, donation_highlight_enabled, donation_banner_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
+        assignShulCode(db, id);
+        db.prepare('INSERT INTO shul_settings (shul_id, settings_json) VALUES (?, ?)').run(id, JSON.stringify(settings));
+        const info = Object.fromEntries(shulFields.map((key, index) => [key, ['donationHighlightEnabled', 'donationBannerEnabled'].includes(key) ? Boolean(values[index]) : values[index]]));
+        db.prepare(`INSERT INTO shul_initial_versions (shul_id, info_json, settings_json, source)
+            VALUES (?, ?, ?, 'creation')`).run(id, JSON.stringify(info), JSON.stringify(settings));
+        return getShul(id);
+    }
+
+    function insertAccount(input, passwordHash, tokenHash, expiresAt) {
+        const values = userValues(input);
+        const id = randomUUID();
+        db.prepare(`INSERT INTO users (id, shul_id, first_name, last_name, hebrew_name, email, phone, role, title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
+        db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
+        db.prepare('INSERT INTO user_credentials (user_id, password_hash) VALUES (?, ?)').run(id, passwordHash);
+        if (tokenHash !== undefined)
+            db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
+        return getUser(id);
+    }
+
     function requireRecord(record, name) {
         if (!record) throw new Error(`${name} not found`);
         return record;
@@ -286,12 +351,41 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             .run(id, png, randomUUID());
     }
 
+    function guestReaderValues(shulId, guest) {
+        validateKeys(guest, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone'], 'guest');
+        for (const value of Object.values(guest)) {
+            if (typeof value !== 'string' || value.length > 254) throw new TypeError('Guest fields must be strings of at most 254 characters.');
+        }
+        if (!userTitles.includes(guest.title)) throw new TypeError('Choose a title from the list.');
+        return userValues({ ...guest, shulId, role: 'guest' });
+    }
+
+    function saveGuestReader(shulId, guest) {
+        const values = guestReaderValues(shulId, guest);
+        const existingId = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(values[4])?.id;
+        if (existingId) {
+            const existing = getUser(existingId);
+            if (existing.frozen) throw Object.assign(new Error('This guest account is frozen and cannot register readings.'), { status: 403 });
+            if (existing.shulId !== shulId || existing.role !== 'guest')
+                throw Object.assign(new Error('This email belongs to a member, administrator, or another shul. Choose their profile or use another email.'), { status: 409 });
+            db.prepare(`UPDATE users SET first_name = ?, last_name = ?, hebrew_name = ?, email = ?, phone = ?, title = ?,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
+                .run(values[1], values[2], values[3], values[4], values[5], values[7], existingId);
+            return existingId;
+        }
+        const id = randomUUID();
+        db.prepare(`INSERT INTO users (id, shul_id, first_name, last_name, hebrew_name, email, phone, role, title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
+        db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
+        return id;
+    }
+
     function setReadingLocks(shulId, patches) {
         if (!Array.isArray(patches) || patches.length === 0 || patches.length > 1000) {
             throw new TypeError('Provide between 1 and 1000 reading lock changes');
         }
         const values = patches.map(patch => {
-            validateKeys(patch, 'aliyahCount' in patch ? ['dateString', 'desc', 'aliyahCount'] : 'readerId' in patch ? ['dateString', 'desc', 'aliyah', 'readerId'] : 'note' in patch ? ['dateString', 'desc', 'aliyah', 'note'] : 'manualOccasions' in patch ? ['dateString', 'desc', 'manualOccasions'] : ['dateString', 'desc', 'aliyah', 'locked'], 'reading adjustment');
+            validateKeys(patch, 'aliyahCount' in patch ? ['dateString', 'desc', 'aliyahCount'] : 'readerId' in patch ? ['dateString', 'desc', 'aliyah', 'readerId', 'guest'] : 'note' in patch ? ['dateString', 'desc', 'aliyah', 'note'] : 'manualOccasions' in patch ? ['dateString', 'desc', 'manualOccasions'] : ['dateString', 'desc', 'aliyah', 'locked'], 'reading adjustment');
             const { dateString, desc, locked, aliyah = 0 } = patch;
             if (typeof dateString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)
                 || !Number.isFinite(Date.parse(dateString))
@@ -320,6 +414,11 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             }
             if ('readerId' in patch) {
                 if (aliyah < 1) throw new TypeError('A reader must be assigned to an aliyah from 1 to 9');
+                if ('guest' in patch) {
+                    if (patch.readerId !== null) throw new TypeError('Choose a guest or an existing reader, not both.');
+                    guestReaderValues(shulId, patch.guest);
+                    return { guestReader: [shulId, dateString, desc, aliyah, patch.guest] };
+                }
                 if (patch.readerId !== null) {
                     const reader = typeof patch.readerId === 'string' ? getUser(patch.readerId) : null;
                     if (!reader || reader.shulId !== shulId) throw new TypeError('Choose a user from this shul');
@@ -353,6 +452,11 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             const removeNote = db.prepare(`DELETE FROM reading_aliyah_notes
                 WHERE shul_id = ? AND reading_date = ? AND reading_name = ? AND aliyah = ?`);
             for (const value of values) {
+                if (value.guestReader) {
+                    const [shulId, dateString, desc, aliyah, guest] = value.guestReader;
+                    readerStatement.run(shulId, dateString, desc, aliyah, saveGuestReader(shulId, guest));
+                    continue;
+                }
                 if (value.note) {
                     if (value.note[4] === '') removeNote.run(...value.note.slice(0, 4));
                     else noteStatement.run(...value.note);
@@ -382,6 +486,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
     return {
         ...messaging,
         ...notifications,
+        ...createEventRepository(db, { getShul, getUser, transaction }),
         path,
         close: () => db.close(),
         listStarredReadings(userId) {
@@ -398,6 +503,24 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 AND reading_date = ? AND reading_name = ? AND aliyah = ?`).run(...values);
         },
         getShul,
+        listSchedulePublicationDates(shulId) {
+            return db.prepare('SELECT hebrew_year AS year, congregation_date AS congregationDate FROM schedule_publication_dates WHERE shul_id = ?')
+                .all(shulId).map(row => ({ year: row.year, congregationDate: row.congregationDate }));
+        },
+        setSchedulePublicationDate(shulId, year, congregationDate) {
+            requireRecord(getShul(shulId), 'Shul');
+            if (!Number.isInteger(year) || year < 1 || year > 9999) throw new TypeError('Choose a valid Hebrew year.');
+            if (typeof congregationDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(congregationDate)
+                || !Number.isFinite(Date.parse(`${congregationDate}T12:00:00Z`))
+                || new Date(`${congregationDate}T12:00:00Z`).toISOString().slice(0, 10) !== congregationDate)
+                throw new TypeError('Choose a valid congregation publication date.');
+            const earliestDate = earliestPublicationDate(year);
+            if (congregationDate < earliestDate)
+                throw new TypeError(`Publication cannot be earlier than July 1, ${earliestDate.slice(0, 4)}.`);
+            db.prepare(`INSERT INTO schedule_publication_dates (shul_id, hebrew_year, congregation_date) VALUES (?, ?, ?)
+                ON CONFLICT (shul_id, hebrew_year) DO UPDATE SET congregation_date = excluded.congregation_date`)
+                .run(shulId, year, congregationDate);
+        },
         getPicture(kind, id) {
             if (!['users', 'shuls'].includes(kind)) throw new TypeError('Invalid picture owner');
             const table = kind === 'users' ? 'user_pictures' : 'shul_pictures';
@@ -459,7 +582,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         },
         getInitialShulVersion(id) {
             const row = db.prepare('SELECT * FROM shul_initial_versions WHERE shul_id = ?').get(id);
-            return row ? { info: { torahServiceDay: 'Saturday', torahServiceTime: '', ...JSON.parse(row.info_json) }, settings: JSON.parse(row.settings_json),
+            return row ? { info: { ...defaultDonationSettings, donationButtonText: 'Make a donation', torahServiceDay: 'Saturday', torahServiceTime: '', ...JSON.parse(row.info_json) }, settings: JSON.parse(row.settings_json),
                 source: row.source, capturedAt: row.captured_at } : null;
         },
         getUser,
@@ -473,19 +596,60 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(input.shulCode));
                 if (!shul) throw new TypeError('No shul matches that code. Check with your shul administrator.');
-                const values = userValues({ ...input, shulId: shul.shul_id, role: 'member' });
-                const id = randomUUID();
-                db.prepare(`INSERT INTO users (id, shul_id, first_name, last_name, hebrew_name, email, phone, role, title)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
-                db.prepare("INSERT INTO user_settings (user_id, settings_json) VALUES (?, '{}')").run(id);
-                db.prepare('INSERT INTO user_credentials (user_id, password_hash) VALUES (?, ?)').run(id, passwordHash);
-                db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
-                return getUser(id);
+                return insertAccount({ ...input, shulId: shul.shul_id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+            });
+        },
+        createShulAccount(input, shulInput, passwordHash, tokenHash, expiresAt) {
+            validateKeys(input, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone'], 'registration');
+            return transaction(() => {
+                const shul = insertShul(shulInput);
+                return insertAccount({ ...input, shulId: shul.id, role: 'admin' }, passwordHash, tokenHash, expiresAt);
+            });
+        },
+        createMemberAccount(shulId, actorId, input, passwordHash) {
+            validateKeys(input, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone', 'picture'], 'member');
+            return transaction(() => {
+                const actor = getUser(actorId);
+                if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+                    throw Object.assign(new Error('Only this shul’s active administrators can create member accounts.'), { status: 403 });
+                if (input.title && !userTitles.includes(input.title)) throw new TypeError('Choose a title from the list.');
+                const user = insertAccount({ ...input, shulId, role: 'member' }, passwordHash);
+                if (input.picture !== undefined && input.picture !== null) writePicture('users', user.id, input.picture);
+                return getUser(user.id);
+            });
+        },
+        joinShul(userId, code) {
+            return transaction(() => {
+                const user = requireRecord(getUser(userId), 'User');
+                if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot join a shul.'), { status: 403 });
+                if (user.shulId !== null)
+                    throw Object.assign(new Error('Your account already belongs to a shul. Reload to see your current membership.'), { status: 409 });
+                const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(code));
+                if (!shul) throw new TypeError('No shul matches that code. Check the code or search for your shul.');
+                db.prepare("UPDATE users SET shul_id = ?, role = 'member', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                    .run(shul.shul_id, user.id);
+                return getUser(user.id);
+            });
+        },
+        createShulForUser(userId, shulInput, expectedShulId) {
+            return transaction(() => {
+                const user = requireRecord(getUser(userId), 'User');
+                if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot register a shul.'), { status: 403 });
+                if (user.shulId !== expectedShulId)
+                    throw Object.assign(new Error('Your shul membership changed. Reload before registering your shul.'), { status: 409 });
+                if (user.shulId && user.role === 'admin'
+                    && !db.prepare("SELECT 1 FROM users WHERE shul_id = ? AND role = 'admin' AND frozen = 0 AND id != ?").get(user.shulId, user.id))
+                    throw Object.assign(new Error('Appoint another active administrator in your current shul before starting a new one.'), { status: 409 });
+                const shul = insertShul(shulInput);
+                db.prepare("UPDATE users SET shul_id = ?, role = 'admin', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                    .run(shul.id, user.id);
+                return getUser(user.id);
             });
         },
         setPasswordHash(userId, passwordHash, session) {
             return transaction(() => {
-                requireRecord(getUser(userId), 'User');
+                const user = requireRecord(getUser(userId), 'User');
+                if (user.frozen) throw Object.assign(new Error('This account is frozen and cannot change its password.'), { status: 403 });
                 if (session) {
                     const current = db.prepare('SELECT password_hash FROM user_credentials WHERE user_id = ?').get(userId)?.password_hash ?? null;
                     if (current !== session.expectedHash) {
@@ -571,23 +735,31 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
                 const actor = getUser(actorId);
-                if (!actor || actor.role !== 'admin' || actor.shulId !== shulId)
+                if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
                     fail(403, 'Only this shul’s administrators can change its users.');
                 if (!Array.isArray(changes) || changes.length === 0 || changes.length > 1000)
                     throw new TypeError('Provide between 1 and 1000 user changes.');
                 const seen = new Set();
                 for (const change of changes) {
-                    validateKeys(change, ['userId', 'role', 'previousRole', 'profile', 'previousProfile', 'picture', 'previousPictureUrl'], 'user change');
+                    validateKeys(change, ['userId', 'role', 'previousRole', 'profile', 'previousProfile', 'picture', 'previousPictureUrl', 'frozen', 'previousFrozen'], 'user change');
                     if (typeof change.userId !== 'string' || seen.has(change.userId)
                         || !['member', 'admin', 'guest'].includes(change.previousRole)
                         || ('role' in change && ![null, 'member', 'admin'].includes(change.role))
-                        || (!('role' in change) && !('profile' in change) && !('picture' in change)))
+                        || (!('role' in change) && !('profile' in change) && !('picture' in change) && !('frozen' in change)))
                         throw new TypeError('Choose a valid, unique user and action.');
                     seen.add(change.userId);
                     const target = getUser(change.userId);
                     if (!target || target.shulId !== shulId) fail(404, 'User no longer belongs to this shul.');
-                    if (target.id === actorId) fail(400, 'You cannot change your own shul role or association.');
+                    if (target.id === actorId) fail(400, 'You cannot change your own shul role, association, or frozen status.');
                     if (target.role !== change.previousRole) fail(409, 'A user’s role has changed. Reload the page before publishing.');
+                    if ('frozen' in change) {
+                        if (typeof change.frozen !== 'boolean' || typeof change.previousFrozen !== 'boolean')
+                            throw new TypeError('Provide the new and previous frozen status.');
+                        if (target.frozen !== change.previousFrozen) fail(409, 'A user’s frozen status has changed. Reload the page before publishing.');
+                        if (change.role === null) throw new TypeError('Freeze an account separately from removing it from the shul.');
+                        db.prepare("UPDATE users SET frozen = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                            .run(Number(change.frozen), target.id);
+                    } else if ('previousFrozen' in change) throw new TypeError('Provide a frozen status change with its previous value.');
                     if ('profile' in change) {
                         if (target.role === 'admin' || change.role === null)
                             fail(400, 'Only member and guest profiles can be edited.');
@@ -636,19 +808,28 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return user ? getShul(user.shulId) : null;
         },
         createShul(input) {
-            validateKeys(input, [...shulFields, 'settings'], 'shul');
-            const values = shulValues(input);
-            const settings = mergeShulSettings(defaultShulSettings(input.settings?.hebYear), input.settings ?? {});
-            const id = randomUUID();
+            return transaction(() => insertShul(input));
+        },
+        disbandShul(shulId, actorId, confirmation) {
+            validateKeys(confirmation, ['name', 'acknowledgeDeletion'], 'disband confirmation');
             return transaction(() => {
-                db.prepare(`INSERT INTO shuls (id, name, website_url, donation_url, email, phone, address, torah_service_day, torah_service_time)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, ...values);
-                assignShulCode(db, id);
-                db.prepare('INSERT INTO shul_settings (shul_id, settings_json) VALUES (?, ?)').run(id, JSON.stringify(settings));
-                const info = Object.fromEntries(shulFields.map((key, index) => [key, values[index]]));
-                db.prepare(`INSERT INTO shul_initial_versions (shul_id, info_json, settings_json, source)
-                    VALUES (?, ?, ?, 'creation')`).run(id, JSON.stringify(info), JSON.stringify(settings));
-                return getShul(id);
+                const actor = getUser(actorId);
+                if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+                    throw Object.assign(new Error('Only this shul’s active administrators can disband it.'), { status: 403 });
+                const shul = getShul(shulId);
+                if (!shul) throw Object.assign(new Error('Shul not found.'), { status: 404 });
+                if (confirmation.name !== shul.name || confirmation.acknowledgeDeletion !== true)
+                    throw new TypeError('Type the current shul name exactly and confirm that its data will be permanently deleted.');
+
+                // These references do not cascade. Remove them before deleting the shul;
+                // all other shul-owned records and message children cascade automatically.
+                for (const table of ['notification_email_outbox', 'confirmation_email_quotas', 'notification_roundups',
+                    'admin_daily_report_preferences', 'shul_notification_settings', 'messages']) {
+                    db.prepare(`DELETE FROM ${table} WHERE shul_id = ?`).run(shulId);
+                }
+                db.prepare(`UPDATE users SET shul_id = NULL, role = CASE WHEN role = 'admin' THEN 'member' ELSE role END,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE shul_id = ?`).run(shulId);
+                db.prepare('DELETE FROM shuls WHERE id = ?').run(shulId);
             });
         },
         cancelReading(shulId, { dateString, desc, aliyah }, userId) {
@@ -661,6 +842,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             if (typeof emailConfirmation !== 'boolean') throw new TypeError('Email confirmation must be true or false.');
             return transaction(() => {
                 // Validate availability while holding the write lock, before creating a guest.
+                if (readerId && getUser(readerId)?.frozen) throw Object.assign(new Error('This account is frozen and cannot register readings.'), { status: 403 });
                 validateReading();
                 let id = readerId;
                 if (guest) {
@@ -668,6 +850,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     const values = userValues({ ...guest, shulId, role: 'guest' });
                     const existingId = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(values[4])?.id;
                     const existing = existingId ? getUser(existingId) : null;
+                    if (existing?.frozen) throw Object.assign(new Error('This guest account is frozen and cannot register readings. Contact the shul administrator.'), { status: 403 });
                     if (existing) {
                         // Email identifies a guest even if later forms use different names or omit Hebrew details.
                         if (existing.role !== 'guest' || existing.shulId !== shulId) {
@@ -731,7 +914,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const current = requireRecord(getShul(id), 'Shul');
                 const values = shulValues({ ...current, ...patch });
-                db.prepare(`UPDATE shuls SET name = ?, website_url = ?, donation_url = ?, email = ?, phone = ?, address = ?, torah_service_day = ?, torah_service_time = ?,
+                db.prepare(`UPDATE shuls SET name = ?, website_url = ?, donation_url = ?, email = ?, phone = ?, address = ?, torah_service_day = ?, torah_service_time = ?, donation_button_text = ?, donation_headline = ?, donation_message = ?, donation_highlight_enabled = ?, donation_banner_enabled = ?,
                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(...values, id);
                 if ('picture' in patch) writePicture('shuls', id, patch.picture);
                 return getShul(id);

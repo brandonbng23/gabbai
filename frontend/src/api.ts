@@ -1,3 +1,4 @@
+import type { DonationDisplaySettings } from '../../interfaces/donation.mts';
 import type { UserTitle } from '../../interfaces/titles.mts';
 import type { User, ShulUser } from '../../interfaces/user.mts';
 import type { Yontifs } from '../../interfaces/yontifs.mts';
@@ -151,6 +152,7 @@ export interface ReadingReaderChange {
     desc: string;
     aliyah: number;
     readerId: string | null;
+    guest?: UserProfile;
 }
 
 export interface ReadingNoteChange {
@@ -178,11 +180,18 @@ export interface ShulSummary {
     name: string;
 }
 
-export interface Shul extends ShulSummary {
+export interface Shul extends ShulSummary, DonationDisplaySettings {
+    scheduleCalendar?: {
+        timezone: string;
+        day: string;
+        currentYear: number;
+        years: Array<{ year: number; previewDate: string; congregationDate: string; status: 'published' | 'preview' | 'upcoming' }>;
+    };
     code: string;
     pictureUrl?: string;
     websiteUrl: string;
     donationUrl: string;
+    donationButtonText: string;
     email: string;
     phone: string;
     address: string;
@@ -201,6 +210,19 @@ export interface Shul extends ShulSummary {
 }
 
 export type Settings = Shul['settings'];
+export type ScheduleCalendar = NonNullable<Shul['scheduleCalendar']>;
+
+export async function updateSchedulePublication(id: string, year: number, congregationDate: string): Promise<ScheduleCalendar> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(id)}/schedule-years/${year}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ congregationDate }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to save the publication date. Please try again.');
+    }
+    return response.json();
+}
+
 export type SettingsPatch = Partial<Omit<Settings, 'yontifs' | 'triennial'>> & {
     yontifs?: Partial<Settings['yontifs']>;
     triennial?: Partial<Settings['triennial']>;
@@ -247,7 +269,7 @@ export async function updateCurrentUser(changes: Partial<UserProfile> & { pictur
     return response.json();
 }
 
-export type ShulInfo = Pick<Shul, 'name' | 'address' | 'phone' | 'email' | 'websiteUrl' | 'donationUrl' | 'torahServiceDay' | 'torahServiceTime'>;
+export type ShulInfo = Pick<Shul, 'name' | 'address' | 'phone' | 'email' | 'websiteUrl' | 'donationUrl' | 'donationButtonText' | keyof DonationDisplaySettings | 'torahServiceDay' | 'torahServiceTime'>;
 
 export interface InitialShulVersion {
     info: ShulInfo;
@@ -265,7 +287,7 @@ export async function getInitialShulVersion(id: string): Promise<InitialShulVers
     return response.json();
 }
 
-export async function updateShul(id: string, info: ShulInfo & { picture?: string | null }): Promise<Shul> {
+export async function updateShul(id: string, info: Partial<ShulInfo> & { picture?: string | null }): Promise<Shul> {
     const response = await fetch(`/api/shuls/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -276,6 +298,17 @@ export async function updateShul(id: string, info: ShulInfo & { picture?: string
         throw new Error(failure?.error || 'Unable to save your shul. Please try again.');
     }
     return response.json();
+}
+
+export async function disbandShul(id: string, name: string): Promise<void> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(id)}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, acknowledgeDeletion: true }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to disband your shul. Please try again.');
+    }
 }
 
 export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -299,9 +332,22 @@ export async function getShulUsers(id: string, signal: AbortSignal): Promise<Shu
     return response.json();
 }
 
+export async function createShulMember(shulId: string, profile: UserProfile, password: string, picture?: string): Promise<ShulUser> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(shulId)}/users`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...profile, password, ...(picture ? { picture } : {}) }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to create this member. Your details are still here.');
+    }
+    return response.json();
+}
+
 export interface ShulUserChange {
     userId: string;
     previousRole: ShulUser['role'];
+    frozen?: boolean;
+    previousFrozen?: boolean;
     role?: 'admin' | 'member' | null;
     profile?: Partial<UserProfile>;
     previousProfile?: Partial<UserProfile>;

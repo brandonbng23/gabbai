@@ -43,7 +43,7 @@ export function AccountSecurity() {
     return <section className="content-panel" aria-labelledby="account-security-heading">
         <div className="settings-section-header"><div><h2 id="account-security-heading">Sign-in &amp; Security</h2>
             <p>{configured ? 'Update the password you use to sign in.' : 'Set a password to sign in to your existing profile with your email.'}</p></div></div>
-        {configured === null ? feedback ? <p role="alert">{feedback.text}</p> : <LoadingSkeleton variant="readings" />
+        {configured === null ? feedback ? <p role="alert">{feedback.text}</p> : <LoadingSkeleton variant="security" />
             : <form onSubmit={save}>
                 <fieldset className="settings-fieldset" disabled={saving}>
                     <legend className="visually-hidden">Password settings</legend>

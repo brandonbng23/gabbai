@@ -1,3 +1,6 @@
+import { SchedulePublication } from '../Components/schedulePublication.tsx';
+import { ShulDonationsEditor } from '../Components/shulDonationsEditor.tsx';
+import { useShulLinkAnalytics } from '../shulLinkAnalytics.ts';
 import { DismissMessageButton } from '../Components/dismissMessageButton.tsx';
 import { PictureEditor, ProfilePicture } from '../Components/profilePicture.tsx';
 import type { Shul, ShulInfo, Settings, ShulUser, ShulUserChange, UserProfile } from '../api.js';
@@ -5,7 +8,8 @@ import searchIcon from '../Assets/magnifying-glass-solid-full-white.svg';
 import type { ParshaObj } from '../Components/parsha.tsx';
 import type { Yontifs } from "../../../interfaces/yontifs.mts"
 import { getShulUsers, getShulUserProfile, getInitialShulVersion, publishReadingLocks, publishShulUsers, updateShul, updateShulSettings } from '../api.js';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import type { SubmitEvent } from "react";
 import { SearchResult } from "../Components/searchResults.tsx";
 import { occasionChangeLog, pendingReadingCounts, stageReadingCount, pendingReadingLocks, pendingReadingOccasions, previewReadingLocks, readingKey, stageReadingLock, stageReadingOccasions, stageReadingReader, pendingReadingReaders, pendingReadingNotes, readingNoteKey, editReadingNote, toggleNoteApplication, noteChangeLog } from '../readingAdjustments.ts';
@@ -13,12 +17,18 @@ import type { CountDrafts, ReadingDrafts, OccasionDrafts, ReaderDrafts, NoteDraf
 import { UserCard } from "../Components/userCard.tsx";
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { UserEditor } from '../Components/userEditor.tsx';
+import { MemberCreator } from '../Components/memberCreator.tsx';
 import InfoIcon  from "../Components/infoTip.tsx"
 import NotificationSettings from '../Components/notificationSettings.tsx';
+import { ShulEventsEditor } from '../Components/shulEventsEditor.tsx';
+import { ShulAnalytics } from '../Components/shulAnalytics.tsx';
+import type { ShulEvent } from '../../../interfaces/shulEvent.mts';
 import ShulSettingsNavigation from '../Components/shulSettingsNavigation.tsx';
+import { DisbandShul } from '../Components/disbandShul.tsx';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
 
 type SettingsSection = 'info' | 'schedule' | 'readings' | 'permissions';
+type AdministrationView = 'management' | 'settings';
 type SubmissionFeedback = { tone: 'progress' | 'success' | 'error' | 'info'; text: string };
 
 function SubmissionMessage({ message, onDismiss }: { message: SubmissionFeedback | null; onDismiss?: () => void }) {
@@ -74,8 +84,13 @@ function RestoreMenu({ section, disabled, onRestore }: { section: string; disabl
     );
 }
 
-export default function ShulSettings({ shul, currentUserId, onSaved, schedule, scheduleLoading = false, scheduleError = null, onReadingUpdated }: {
+export default function ShulSettings({ shul, currentUserId, onSaved, schedule, scheduleLoading = false, scheduleError = null, onReadingUpdated, events, eventsLoading, eventsError, onEventsChanged, onEventsRetry }: {
     shul: Shul;
+    events: ShulEvent[];
+    eventsLoading: boolean;
+    eventsError: string;
+    onEventsChanged: (events: ShulEvent[]) => void;
+    onEventsRetry: () => void;
     currentUserId: string;
     onSaved: (shul: Shul) => void;
     schedule: ParshaObj[];
@@ -84,11 +99,24 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     onReadingUpdated: (reading: ParshaObj) => void;
 }): React.JSX.Element {
     const settings = shul.settings;
+    const page = useRef<HTMLDivElement>(null);
+    const [view, setView] = useState<AdministrationView>(() => window.location.pathname.replace(/\/$/, '') === '/shulSettings' ? 'settings' : 'management');
+    const linkAnalytics = useShulLinkAnalytics(shul.id, view === 'management', events);
+    function switchView(next: AdministrationView) {
+        if (next === view) return;
+        const url = new URL(window.location.href);
+        url.pathname = next === 'management' ? '/shulManagement' : '/shulSettings';
+        url.hash = '';
+        window.history.pushState(null, '', url);
+        setView(next);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     
 
     const [restoring, setRestoring] = useState<'info' | 'schedule' | null>(null);
     const [messages, setMessages] = useState<Record<SettingsSection, SubmissionFeedback | null>>({ info: null, schedule: null, readings: null, permissions: null });
     const [permissionDrafts, setPermissionDrafts] = useState<Record<string, 'admin' | 'member' | null>>({});
+    const [freezeDrafts, setFreezeDrafts] = useState<Record<string, boolean>>({});
     const [openEditorId, setOpenEditorId] = useState<string | null>(null);
     const [editableProfiles, setEditableProfiles] = useState<Record<string, UserProfile>>({});
     const [profileDrafts, setProfileDrafts] = useState<Record<string, Partial<UserProfile>>>({});
@@ -171,17 +199,16 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     const [phone, setPhone] = useState<string>(shul.phone);
     const [email, setEmail] = useState<string>(shul.email);
     const [website, setWebsite] = useState<string>(shul.websiteUrl);
-    const [donation, setDonation] = useState<string>(shul.donationUrl);
     const [torahServiceDay, setTorahServiceDay] = useState(shul.torahServiceDay);
     const [torahServiceTime, setTorahServiceTime] = useState(shul.torahServiceTime);
     const serviceTimeChanged = torahServiceDay !== shul.torahServiceDay || torahServiceTime !== shul.torahServiceTime;
     const [saving, setSaving] = useState(false);
     const [pictureBusy, setPictureBusy] = useState(false);
+    const [creatingMember, setCreatingMember] = useState(false);
     const [pictureDraft, setPictureDraft] = useState<string | null | undefined>();
     const picturePreview = pictureDraft === undefined ? shul.pictureUrl : pictureDraft ?? undefined;
     const [activeForm, setActiveForm] = useState<SettingsSection>('info');
 
-    const [hebYear, setHebYear] = useState(settings.hebYear);
     const [a, setA] = useState<number>(settings.a);
     const [il, setIl] = useState<boolean>(settings.il);
     const [hhRespect, setHhRespect] = useState<boolean>(settings.hhRespect);
@@ -215,7 +242,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         { id: 'phone', label: 'Phone', value: phone, savedValue: shul.phone, setValue: setPhone, type: 'tel' },
         { id: 'email', label: 'Email', value: email, savedValue: shul.email, setValue: setEmail, type: 'email' },
         { id: 'website', label: 'Website URL', value: website, savedValue: shul.websiteUrl, setValue: setWebsite, type: 'url' },
-        { id: 'donation', label: 'Donation URL', value: donation, savedValue: shul.donationUrl, setValue: setDonation, type: 'url' },
     ];
     const contactChangeLog = contactFields
         .filter((field) => field.value !== field.savedValue)
@@ -225,7 +251,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     if (pictureDraft !== undefined) contactChangeLog.push(pictureDraft === null ? 'Remove shul picture.' : 'Change shul picture.');
 
     const scheduleChanges = [
-        { label: 'Schedule Hebrew year', value: hebYear, savedValue: settings.hebYear },
         { label: 'Shabbat aliyot', value: a, savedValue: settings.a },
         { label: 'Calendar', value: il ? 'Israel' : 'Diaspora', savedValue: settings.il ? 'Israel' : 'Diaspora' },
         { label: 'High Holiday aliyot', value: hhRespect ? 'Traditional' : 'Shabbat', savedValue: settings.hhRespect ? 'Traditional' : 'Shabbat' },
@@ -284,7 +309,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             ? [previousReader.title, previousReader.firstName, previousReader.lastName].filter(Boolean).join(' ')
             : 'the assigned reader';
         const target = `${aliyahLabels[change.aliyah - 1]} of ${change.desc} (${readingDates.get(readingKey(change)) ?? change.dateString})`;
-        if (change.readerId === null)
+        if (change.readerId === null && !change.guest)
             readingAdjustmentChangeLog.push(`Remove ${previousName} from ${target}.`);
         else if (previousReader)
             readingAdjustmentChangeLog.push(`Replace ${previousName} with ${readerName} for ${target}.`);
@@ -294,14 +319,23 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
 
     const allYontifsSelected = yontifAbr.every((abbreviation) => yontifs[abbreviation]);
 
+    const [adjustmentYear, setAdjustmentYear] = useState('all');
+    const scheduleYears = [...new Set(schedule.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
+    const adjustmentSchedule = schedule.filter(reading => adjustmentYear === 'all' || String(reading.hebrewYear) === adjustmentYear);
     const [search, setSearch] = useState<string>("");
-    const matchingReadings = schedule.filter(reading => reading.searchTerms.some(term =>
+    const [readingToReveal, setReadingToReveal] = useState<{ key: string; request: number } | null>(null);
+    function revealReading(reading: Pick<ParshaObj, 'dateString' | 'desc'>) {
+        setAdjustmentYear('all');
+        setSearch(reading.desc);
+        setReadingToReveal(previous => ({ key: readingKey(reading), request: (previous?.request ?? 0) + 1 }));
+    }
+    const matchingReadings = adjustmentSchedule.filter(reading => [reading.desc, ...reading.searchTerms].some(term =>
         term.toLowerCase().includes(search.trim().toLowerCase())));
     const matchingUsers = searchUsers(sortUsers());
 
 
-    const busy = saving || pictureBusy || restoring !== null;
-    const permissionChanges: ShulUserChange[] = [...new Set([...Object.keys(permissionDrafts), ...Object.keys(profileDrafts), ...Object.keys(userPictureDrafts)])].flatMap(userId => {
+    const busy = saving || pictureBusy || creatingMember || restoring !== null;
+    const permissionChanges: ShulUserChange[] = [...new Set([...Object.keys(permissionDrafts), ...Object.keys(profileDrafts), ...Object.keys(userPictureDrafts), ...Object.keys(freezeDrafts)])].flatMap(userId => {
         const saved = users.find(user => user.id === userId);
         if (!saved) return [];
         const role = permissionDrafts[userId];
@@ -310,8 +344,10 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             .filter(([key, value]) => value !== editableProfiles[userId]?.[key as keyof UserProfile])) as Partial<UserProfile>;
         const hasProfile = role !== null && Object.keys(profile).length > 0;
         const hasPicture = role !== null && userPictureDrafts[userId] !== undefined;
-        if (role === undefined && !hasProfile && !hasPicture) return [];
+        const frozen = role !== null ? freezeDrafts[userId] : undefined;
+        if (role === undefined && !hasProfile && !hasPicture && frozen === undefined) return [];
         return [{ userId, previousRole: saved.role, ...(role !== undefined ? { role } : {}),
+            ...(frozen !== undefined ? { frozen, previousFrozen: Boolean(saved.frozen) } : {}),
             ...(hasPicture ? { picture: userPictureDrafts[userId], previousPictureUrl: saved.pictureUrl ?? null } : {}),
             ...(hasProfile ? { profile, previousProfile: Object.fromEntries(Object.keys(profile).map(key =>
                 [key, editableProfiles[userId][key as keyof UserProfile]])) } : {}) }];
@@ -323,7 +359,8 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             : change.role === 'admin' ? `Promote ${name} to admin.` : `Demote ${name} to member.`];
         const labels: Record<keyof UserProfile, string> = { title: 'title', firstName: 'first name', lastName: 'last name', hebrewName: 'Hebrew name', email: 'email', phone: 'phone' };
         const pictureEntry = 'picture' in change ? [`${change.picture === null ? 'Remove' : 'Update'} ${name}’s profile picture.`] : [];
-        return [...entries, ...Object.entries(change.profile ?? {}).map(([key, value]) => `Set ${name}’s ${labels[key as keyof UserProfile]} to ${value || '-'}.`), ...pictureEntry];
+        const freezeEntry = change.frozen === undefined ? [] : [`${change.frozen ? 'Freeze' : 'Unfreeze'} ${name}’s account.`];
+        return [...entries, ...Object.entries(change.profile ?? {}).map(([key, value]) => `Set ${name}’s ${labels[key as keyof UserProfile]} to ${value || '-'}.`), ...pictureEntry, ...freezeEntry];
     });
 
     function resetUserPicture(userId: string): void {
@@ -380,6 +417,17 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             nameClick={nameClick} setNameClick={setNameClick}
             disabled={busy || user.id === currentUserId} pendingRemoval={draft === null} canDiscard={user.role !== 'admin'} canEdit={user.role !== 'admin'}
             pendingRole={draft !== undefined && draft !== null}
+            frozen={freezeDrafts[user.id] ?? Boolean(user.frozen)}
+            onFreeze={() => {
+                if (busy || user.id === currentUserId) return;
+                setFreezeDrafts(previous => {
+                    const next = { ...previous };
+                    if (next[user.id] !== undefined) delete next[user.id];
+                    else next[user.id] = !user.frozen;
+                    return next;
+                });
+                clearFeedback('permissions');
+            }}
             onRoleChange={role => stageUserChange(user, draft === role ? undefined : role)}
             onDiscard={() => stageUserChange(user, draft === null ? undefined : null)}
             onEdit={() => { void toggleUserEditor(user); }} editorOpen={openEditorId === user.id} editorId={editorId} />
@@ -416,6 +464,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             const updated = await publishShulUsers(shul.id, permissionChanges);
             setUsers(updated);
             setPermissionDrafts({});
+            setFreezeDrafts({});
             setProfileDrafts({});
             setUserPictureDrafts({});
             setEditableProfiles({});
@@ -423,7 +472,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             const byId = new Map(updated.map(user => [user.id, user]));
             setReaderDrafts(previous => Object.fromEntries(Object.entries(previous)
                 .filter(([, draft]) => !draft.readerId || byId.has(draft.readerId))
-                .map(([key, draft]) => [key, { ...draft, reader: draft.readerId ? byId.get(draft.readerId)! : null }])));
+                .map(([key, draft]) => [key, { ...draft, reader: draft.guest ? draft.reader : draft.readerId ? byId.get(draft.readerId)! : null }])));
             schedule.forEach(reading => {
                 if (reading.readers.some(Boolean)) onReadingUpdated({ ...reading,
                     readers: reading.readers.map(reader => reader ? byId.get(reader.id) ?? null : null) });
@@ -469,10 +518,20 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     }
 
     function changeReadingReader(reading: ParshaObj, aliyah: number, reader: ShulUser | null): void {
-        if (busy || reading.locked || reading.lockedArr[aliyah - 1]) return;
+        if (busy) return;
         const saved = schedule.find(item => readingKey(item) === readingKey(reading));
         if (!saved) return;
         setReaderDrafts(previous => stageReadingReader(previous, saved, aliyah, reader));
+        clearFeedback('readings');
+    }
+
+    function changeReadingGuest(reading: ParshaObj, aliyah: number, guest: UserProfile): void {
+        if (busy) return;
+        const key = JSON.stringify([reading.dateString, reading.desc, aliyah]);
+        const reader: ShulUser = { id: `pending-guest:${key}`, ...guest, role: 'guest', assignedReadings: [] };
+        setReaderDrafts(previous => ({ ...previous, [key]: {
+            dateString: reading.dateString, desc: reading.desc, aliyah, readerId: null, guest, reader,
+        } }));
         clearFeedback('readings');
     }
 
@@ -487,8 +546,8 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     function applyNoteToScope(reading: ParshaObj, aliyah: number, note: string, scope: NoteScope): void {
         if (busy || !note.trim()) return;
         const reverting = noteEdits.applications[readingNoteKey(reading, aliyah)]?.scope === scope;
-        setNoteEdits(previous => toggleNoteApplication(previous, schedule, reading, aliyah, note, scope, countDrafts));
-        const target = scope === 'aliyah' ? `all ${aliyahLabels[aliyah - 1]} aliyot in the current schedule` : `all aliyot of ${reading.desc} on ${reading.gregDate}`;
+        setNoteEdits(previous => toggleNoteApplication(previous, adjustmentSchedule, reading, aliyah, note, scope, countDrafts));
+        const target = scope === 'aliyah' ? `all ${aliyahLabels[aliyah - 1]} aliyot in the selected schedule years` : `all aliyot of ${reading.desc} on ${reading.gregDate}`;
         showFeedback('readings', 'info', reverting ? 'Note applies only to this aliyah. Other notes restored; publish changes to save.'
             : `Note applied to ${target}. Publish Changes to save.`);
     }
@@ -511,6 +570,13 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         showFeedback('readings', 'progress', 'Publishing reading adjustments…');
         try {
             const updated = await publishReadingLocks(shul.id, [...countChanges, ...readingChanges, ...occasionChanges, ...readerChanges, ...noteChanges]);
+            setUsers(previous => {
+                const byId = new Map(previous.map(user => [user.id, user]));
+                for (const reading of updated) for (const reader of reading.readers) {
+                    if (reader) byId.set(reader.id, { ...byId.get(reader.id), ...reader });
+                }
+                return [...byId.values()];
+            });
             updated.forEach(onReadingUpdated);
             setReadingDrafts({});
             setOccasionDrafts({});
@@ -531,13 +597,11 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         setPhone(values.phone);
         setEmail(values.email);
         setWebsite(values.websiteUrl);
-        setDonation(values.donationUrl);
         setTorahServiceDay(values.torahServiceDay);
         setTorahServiceTime(values.torahServiceTime);
     }
 
     function applyScheduleValues(values: Settings): void {
-        setHebYear(values.hebYear);
         setA(values.a);
         setIl(values.il);
         setHhRespect(values.hhRespect);
@@ -620,7 +684,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         showFeedback('info', 'progress', 'Publishing changes…');
         try {
             const updated = await updateShul(shul.id, {
-                name, address, phone, email, websiteUrl: website, donationUrl: donation,
+                name, address, phone, email, websiteUrl: website,
                 torahServiceDay, torahServiceTime,
                 ...(pictureDraft !== undefined ? { picture: pictureDraft } : {}),
             });
@@ -630,7 +694,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
             setPhone(updated.phone);
             setEmail(updated.email);
             setWebsite(updated.websiteUrl);
-            setDonation(updated.donationUrl);
             setTorahServiceDay(updated.torahServiceDay);
             setTorahServiceTime(updated.torahServiceTime);
             onSaved(updated);
@@ -661,10 +724,9 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         showFeedback('schedule', 'progress', 'Saving schedule settings…');
         try {
             const updated = await updateShulSettings(shul.id, {
-                hebYear, a, il, hhRespect, yRespect, yontifs, specialSeventh, triennial: {tri, triMaftir, tradMaftir, yitro, vaetchanan}
+                a, il, hhRespect, yRespect, yontifs, specialSeventh, triennial: {tri, triMaftir, tradMaftir, yitro, vaetchanan}
 
             });
-            setHebYear(updated.settings.hebYear);
             setA(updated.settings.a);
             setIl(updated.settings.il);
             setHhRespect(updated.settings.hhRespect);
@@ -686,18 +748,22 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     }
 
     return (
-        <div className="account-page">
+        <div ref={page} className="account-page" tabIndex={-1}>
             <header className="account-page-header">
                 <div>
-                    <span className="section-eyebrow">MANAGE SHUL</span>
-                    <h1>Administration Settings</h1>
-                    <p>Manage your shul’s details, set your schedule settings, and control permissions.</p>
+                    <h1>{view === 'management' ? 'Shul Management' : 'Shul Settings'}</h1>
+                    <p>{view === 'management' ? 'Manage reading assignments, featured events, and your congregation.' : 'Set your shul’s details, reading traditions, and communication preferences.'}</p>
                 </div>
             </header>
 
             <main className="account-page-content">
-                <ShulSettingsNavigation />
+                <div className={`shul-admin-switch${view === 'settings' ? ' shul-admin-switch-settings' : ''}`} role="group" aria-label="Shul administration view">
+                    <button type="button" aria-pressed={view === 'management'} onClick={() => switchView('management')}>Shul Management</button>
+                    <button type="button" aria-pressed={view === 'settings'} onClick={() => switchView('settings')}>Shul Settings</button>
+                </div>
+                <ShulSettingsNavigation key={view} view={view} />
                 <div className="account-page-sections">
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
                     <aside className="summary-card" aria-label="Published shul information">
                         <div className="summary-card-heading shul-profile-heading">
                             <ProfilePicture src={shul.pictureUrl} name={shul.name} square />
@@ -828,9 +894,29 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         </form>
                     </section>
 
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'management'}>
+                    <ShulAnalytics schedule={schedule.filter(reading => !reading.privatePreview)} loading={scheduleLoading} error={scheduleError}
+                        shulId={shul.id} active={view === 'management'} linkAnalytics={linkAnalytics}
+                        users={users} usersLoading={usersLoading} usersError={usersError} onSelectReading={revealReading} />
                     <section className="content-panel" aria-labelledby="adjustments-heading">
                         <div className="settings-section-header">
                             <div><h2 id="adjustments-heading">Reading Adjustments</h2><p>Search for a reading. Then, manage its details, aliyot, and readers.</p></div>
+                        </div>
+                        <div className="schedule-year-controls">
+                                {scheduleYears.length > 0 && <div className="schedule-year-filter">
+                                    <label htmlFor="adjustment-year">Hebrew year</label>
+                                    <select disabled={busy || scheduleLoading} id="adjustment-year" value={adjustmentYear} onChange={event => { setAdjustmentYear(event.target.value); setReadingToReveal(null); }}>
+                                        <option value="all">Next 30 Days</option>
+                                        {scheduleYears.map(year => <option value={year} key={year}>{year}{schedule.some(reading => reading.hebrewYear === year && reading.privatePreview) ? ' · Private preview' : ' · Published'}</option>)}
+                                    </select>
+                                </div>}
+                            {shul.scheduleCalendar && <SchedulePublication
+                                key={`${shul.id}:${adjustmentYear}`}
+                                shulId={shul.id} calendar={shul.scheduleCalendar}
+                                year={adjustmentYear === 'all' ? shul.scheduleCalendar.currentYear + 1 : Number(adjustmentYear)}
+                                disabled={busy || scheduleLoading}
+                                onSaved={scheduleCalendar => onSaved({ ...shul, scheduleCalendar })} />}
                         </div>
                         <form className="settings-edit-form" onSubmit={publishReadingAdjustments}>
                             <fieldset className="settings-fieldset" disabled={busy || scheduleLoading || Boolean(scheduleError)}>
@@ -843,7 +929,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                             type="text"
                                             placeholder="e.g. Pinchas or Pesach"
                                             value={search}
-                                            onChange={(event) => setSearch(event.target.value)}
+                                            onChange={(event) => { setSearch(event.target.value); setReadingToReveal(null); }}
                                             onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
                                         />
                                         <img className="reading-search-icon" src={searchIcon} alt="" aria-hidden="true" />
@@ -861,12 +947,14 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                     key={`${reading.dateString}:${reading.desc}`}
                                                     savedOccasions={reading.manualOccasions ?? []}
                                                     reading={previewReadingLocks(reading, readingDrafts, occasionDrafts, readerDrafts, countDrafts, noteDrafts)}
+                                                    revealRequest={readingToReveal?.key === readingKey(reading) ? readingToReveal.request : undefined}
                                                     users={users}
                                                     disabled={busy}
                                                     onLockChange={changeReadingLock}
                                                     onCountChange={changeReadingCount}
                                                     onOccasionsChange={changeReadingOccasions}
                                                     onReaderChange={changeReadingReader}
+                                                    onGuestChange={changeReadingGuest}
                                                     onNoteChange={changeReadingNote}
                                                     noteApplications={noteEdits.applications}
                                                     onApplyNoteScope={applyNoteToScope}
@@ -874,20 +962,22 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                             ))
                                         : 
                                         <>
-                                            <span style={{ color: "#bdbcc3"}}>Readings Upcoming in the Next 30 Days</span>
-                                            {schedule
-                                                .filter((reading) => new Date(reading.dateString) >= new Date() && new Date(reading.dateString) <= new Date(new Date().setDate(new Date().getDate() + 30)))
+                                            <span style={{ color: "#bdbcc3"}}>{adjustmentYear === 'all' ? 'Readings Upcoming in the Next 30 Days' : `Readings for Hebrew Year ${adjustmentYear}`}</span>
+                                            {adjustmentSchedule
+                                                .filter((reading) => adjustmentYear !== 'all' || (new Date(reading.dateString) >= new Date() && new Date(reading.dateString) <= new Date(new Date().setDate(new Date().getDate() + 30))))
                                                 .map((reading) => (
                                                     <SearchResult
                                                         key={`${reading.dateString}:${reading.desc}`}
                                                         savedOccasions={reading.manualOccasions ?? []}
                                                         reading={previewReadingLocks(reading, readingDrafts, occasionDrafts, readerDrafts, countDrafts, noteDrafts)}
+                                                        revealRequest={readingToReveal?.key === readingKey(reading) ? readingToReveal.request : undefined}
                                                         users={users}
                                                         disabled={busy}
                                                         onLockChange={changeReadingLock}
                                                         onCountChange={changeReadingCount}
                                                         onOccasionsChange={changeReadingOccasions}
                                                         onReaderChange={changeReadingReader}
+                                                        onGuestChange={changeReadingGuest}
                                                         onNoteChange={changeReadingNote}
                                                         noteApplications={noteEdits.applications}
                                                         onApplyNoteScope={applyNoteToScope}
@@ -914,9 +1004,11 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         </form>
                     </section>
 
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
                     <section className="content-panel" aria-labelledby="schedule-heading">
                         <div className="settings-section-header">
-                            <div><h2 id="schedule-heading">Schedule Settings</h2><p>Set reading preferences to reflect your congregation’s traditions.</p></div>
+                            <div><h2 id="schedule-heading">Schedule Settings</h2><p>Set reading preferences for all available years. Use Reading Adjustments to customize individual readings.</p></div>
                             <RestoreMenu section="Schedule settings" disabled={busy} onRestore={() => { void restoreFirstVersion('schedule'); }} />
                         </div>
                         <form className="settings-edit-form" onSubmit={updateShulSchedule} onChange={() => clearFeedback('schedule')}>
@@ -1275,10 +1367,17 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         </form>
                     </section>
 
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'management'}>
                     <section className="content-panel" aria-labelledby="permissions-heading">
                         <div className="settings-section-header">
-                            <div><h2 id="permissions-heading">Users &amp; Permissions</h2><p>Guests, members, and administrators of {shul.name}.</p></div>
+                            <div><h2 id="permissions-heading">Users &amp; Permissions</h2><p>Guests, members, and administrators of {shul.name}. Frozen accounts can sign in and view the app, but cannot register or make account changes.</p></div>
                         </div>
+                        <MemberCreator key={shul.id} shulId={shul.id} disabled={busy || usersLoading || Boolean(usersError)}
+                            onBusyChange={setCreatingMember} onCreated={user => {
+                                setUsers(previous => [...previous, user]);
+                                setUserSearch('');
+                            }} />
                         <div className="settings-users" aria-busy={usersLoading}>
                             <div className="user-search">
                                 <label htmlFor="user-search">Search Users by Name</label>
@@ -1383,8 +1482,13 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         <span style={{marginLeft: "4px"}}>Click to remove member's association with your shul</span>
                                                     </div>
 
+                                                     <div className="action-icon-info" style={{marginTop: "5.5px"}}>
+                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M344.1 56C344.1 42.7 333.4 32 320.1 32C306.8 32 296.1 42.7 296.1 56L296.1 134.1L273.1 111.1C263.7 101.7 248.5 101.7 239.2 111.1C229.9 120.5 229.8 135.7 239.2 145L296.2 202L296.2 278.5L230 240.3L209.1 162.5C205.7 149.7 192.5 142.1 179.7 145.5C166.9 148.9 159.2 162 162.7 174.8L171.1 206.3L103.5 167.3C92 160.6 77.3 164.5 70.7 176C64.1 187.5 68 202.2 79.5 208.8L147.1 247.8L115.6 256.2C102.8 259.6 95.2 272.8 98.6 285.6C102 298.4 115.2 306 128 302.6L205.8 281.7L272 319.9L205.8 358.1L128 337.2C115.2 333.8 102 341.4 98.6 354.2C95.2 367 102.8 380.2 115.6 383.6L147.1 392L79.5 431C68 437.8 64.1 452.5 70.7 464C77.3 475.5 92 479.4 103.5 472.8L171.1 433.8L162.7 465.3C159.3 478.1 166.9 491.3 179.7 494.7C192.5 498.1 205.7 490.5 209.1 477.7L230 399.9L296.2 361.7L296.2 438.2L239.2 495.2C229.8 504.6 229.8 519.8 239.2 529.1C248.6 538.4 263.8 538.5 273.1 529.1L296.1 506.1L296.1 584.2C296.1 597.5 306.8 608.2 320.1 608.2C333.4 608.2 344.1 597.5 344.1 584.2L344.1 506.1L367.1 529.1C376.5 538.5 391.7 538.5 401 529.1C410.3 519.7 410.4 504.5 401 495.2L344 438.2L344 361.7L410.2 399.9L431.1 477.7C434.5 490.5 447.7 498.1 460.5 494.7C473.3 491.3 480.9 478.1 477.5 465.3L469.1 433.8L536.7 472.8C548.2 479.4 562.9 475.5 569.5 464C576.1 452.5 572.2 437.8 560.7 431.2L493.1 392.2L524.6 383.8C537.4 380.4 545 367.2 541.6 354.4C538.2 341.6 525 334 512.2 337.4L434.4 358.3L368.2 320.1L434.4 281.9L512.2 302.8C525 306.2 538.2 298.6 541.6 285.8C545 273 537.4 259.8 524.6 256.4L493.1 248L560.7 209C572.2 202.4 576.1 187.7 569.5 176.2C562.9 164.7 548.2 160.8 536.7 167.4L469.1 206.4L477.5 174.9C480.9 162.1 473.3 148.9 460.5 145.5C447.7 142.1 434.5 149.7 431.1 162.5L410.2 240.3L344 278.5L344 202L401 145C410.4 135.6 410.4 120.4 401 111.1C391.6 101.8 376.4 101.7 367.1 111.1L344.1 134.1L344.1 56z"/></svg>
+                                                        <span>Click to freeze a user's account</span>
+                                                    </div>
+
                                                     <div className="divider" style={{width: "100%"}}></div>
-                                                    Some actions cannot be applied to some roles and will not be available to select.
+                                                    An action may be hidden if it cannot be applied to a user's role.
                                                 </>}
                                                     iconStyle={{ width: '14px', height: '14px', fontSize: '9px' }}
                                                     style={{
@@ -1413,7 +1517,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                     <span>Changes take effect after publishing.</span>
                                     <div className="settings-footer-buttons">
                                         <button className="settings-reset-btn" type="button" disabled={busy || permissionChanges.length === 0}
-                                            onClick={() => { setPermissionDrafts({}); setProfileDrafts({}); setUserPictureDrafts({}); showFeedback('permissions', 'info', 'Unsaved user changes reset.'); }}>Reset changes</button>
+                                            onClick={() => { setPermissionDrafts({}); setFreezeDrafts({}); setProfileDrafts({}); setUserPictureDrafts({}); showFeedback('permissions', 'info', 'Unsaved user changes reset.'); }}>Reset changes</button>
                                         <button className="submit-btn" type="button" disabled={busy || permissionChanges.length === 0}
                                             onClick={() => { void publishPermissions(); }}>{saving && activeForm === 'permissions' ? 'Publishing…' : 'Publish Changes'}</button>
                                     </div>
@@ -1422,9 +1526,21 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                             </div>
                         </div>
                     </section>
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
                     <NotificationSettings shulId={shul.id} />
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'management'}>
+                    <ShulEventsEditor linkAnalytics={linkAnalytics} shulId={shul.id} events={events} loading={eventsLoading} error={eventsError}
+                        onChanged={onEventsChanged} onRetry={onEventsRetry} />
+                    <ShulDonationsEditor key={shul.id} shul={shul} onSaved={onSaved} />
+                    </div>
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
+                        <DisbandShul key={shul.id} shul={shul} disabled={busy} />
+                    </div>
                 </div>
             </main>
+            <BackToTopButton focusTarget={page} />
         </div>
     );
 }

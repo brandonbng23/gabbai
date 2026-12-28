@@ -5,6 +5,9 @@ export interface ParshaData {
 
     /* Number identifying parsha */
     id: number;
+    hebrewYear?: number;
+    privatePreview?: boolean;
+    congregationReleaseDate?: string;
 
     /* Hebrew Date of parsha as a string (formatted for frontend view) */
     hDate: string;

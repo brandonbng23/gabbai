@@ -84,8 +84,8 @@ export function UserSettings({ user, shul, onSaved, onReadingCancelled }: {
         { label: 'Hebrew Name', value: user.hebrewName },
         { label: 'Email', value: user.email },
         { label: 'Phone', value: user.phone },
-        { label: 'Shul', value: shul?.name ?? '-' },
-        ...(user.role === 'admin' ? [{ label: 'Role', value: 'Admin' }] : []),
+        { label: 'Shul', value: shul?.name ?? 'Not connected to a shul' },
+        ...(user.role === 'admin' && user.shulId ? [{ label: 'Role', value: 'Admin' }] : []),
     ];
     return (
         <main className="account-page user-page">

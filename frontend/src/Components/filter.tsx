@@ -16,6 +16,8 @@ interface FilterProps {
     setStarredOnly: (starred: boolean) => void;
     showStarredFilter: boolean;
     starredFilterDisabled: boolean;
+    yearFilterActive?: boolean;
+    onClearYear?: () => void;
 }
 
 const books = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Yontifs'];
@@ -49,10 +51,10 @@ function FilterField({ id, label, name, type, value, onChange, placeholder }: {
 
 export default function Filter({
     nameFilter, setNameFilter, dateFilter, setDateFilter, bookFilter, setBookFilter,
-    startDate, setStartDate, endDate, setEndDate, starredOnly, setStarredOnly, showStarredFilter, starredFilterDisabled,
+    startDate, setStartDate, endDate, setEndDate, starredOnly, setStarredOnly, showStarredFilter, starredFilterDisabled, yearFilterActive = false, onClearYear,
 }: FilterProps): JSX.Element {
     const [showAdvanced, setShowAdvanced] = useState(false);
-    const hasFilters = Boolean(nameFilter || dateFilter || startDate || endDate || bookFilter.length || starredOnly);
+    const hasFilters = Boolean(nameFilter || dateFilter || startDate || endDate || bookFilter.length || starredOnly || yearFilterActive);
     const invalidRange = Boolean(startDate && endDate && startDate > endDate);
 
     function clearAdvancedFilters(): void {
@@ -63,6 +65,7 @@ export default function Filter({
     }
 
     function clearFilters(): void {
+        onClearYear?.();
         setNameFilter('');
         setDateFilter('');
         clearAdvancedFilters();

@@ -11,16 +11,17 @@ const userEditorFields = [
     { key: 'phone', label: 'Phone', type: 'tel' },
 ] as const;
 
-export function UserEditor({ id, saved, draft, disabled, pictureUrl, pictureChanged, onPictureChange, onPictureReset, onPictureBusyChange, onChange, onReset, onClose }: {
+export function UserEditor({ id, saved, draft, disabled, pictureUrl, pictureChanged, onPictureChange, onPictureReset, onPictureBusyChange, onChange, onReset, onClose, mode = 'edit' }: {
     id: string; saved: UserProfile; draft: Partial<UserProfile>; disabled: boolean;
     onChange: (key: keyof UserProfile, value: string) => void; onReset: () => void; onClose: () => void;
     pictureUrl?: string; pictureChanged: boolean; onPictureChange: (picture: string | null) => void;
     onPictureReset: () => void; onPictureBusyChange: (busy: boolean) => void;
+    mode?: 'edit' | 'create';
 }) {
     return <>
         <div className="inline-user-editor-heading">
-            <h3 id={`${id}-heading`}>Edit {saved.firstName} {saved.lastName}</h3>
-            <button type="button" className="settings-reset-btn" disabled={disabled} onClick={onClose}>Close editor</button>
+            <h3 id={`${id}-heading`}>{mode === 'create' ? 'New Member' : <>Edit {saved.firstName} {saved.lastName}</>}</h3>
+            <button type="button" className="settings-reset-btn" disabled={disabled} onClick={onClose}>{mode === 'create' ? 'Cancel' : 'Close editor'}</button>
         </div>
         <fieldset className="settings-fieldset" disabled={disabled}>
             <legend className="visually-hidden">User information</legend>
@@ -55,8 +56,8 @@ export function UserEditor({ id, saved, draft, disabled, pictureUrl, pictureChan
             </div>
             </div>
             <div className="inline-user-editor-footer">
-                <span>Changes take effect when you publish section changes.</span>
-                <button type="button" className="settings-reset-btn" disabled={!Object.keys(draft).length && !pictureChanged} onClick={onReset}>Reset user changes</button>
+                <span>{mode === 'create' ? 'The member and login are created when you select Create Member & Login.' : 'Changes take effect when you publish section changes.'}</span>
+                <button type="button" className="settings-reset-btn" disabled={!Object.keys(draft).length && !pictureChanged} onClick={onReset}>{mode === 'create' ? 'Reset Member Details' : 'Reset user changes'}</button>
             </div>
         </fieldset>
     </>;

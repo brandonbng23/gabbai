@@ -1,3 +1,4 @@
+import type { DonationDisplaySettings } from '../../../interfaces/donation.mts';
 import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { userTitles } from '../../../interfaces/titles.mts';
@@ -7,9 +8,12 @@ import type { ParshaObj } from '../Components/parsha.tsx';
 import InfoIcon from '../Components/infoTip.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
+import { donationHighlightLink, RegistrationDonationBanner } from '../Components/donationHighlight.tsx';
 
 interface RegistrationProps {
     shulId?: string;
+    donationUrl?: string;
+    donationSettings?: DonationDisplaySettings;
     schedule: ParshaObj[];
     loading: boolean;
     error: string | null;
@@ -19,7 +23,8 @@ interface RegistrationProps {
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', "Revi'i", 'Chamishi', 'Shishi', "Shvi'i", 'Maftir', 'Haftarah'];
 const englishLabels = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'];
 
-export default function AliyahRegistration({ shulId, schedule, loading, error, user }: RegistrationProps) {
+export default function AliyahRegistration({ shulId, donationUrl, donationSettings, schedule, loading, error, user }: RegistrationProps) {
+    const donationLink = donationHighlightLink(shulId, donationUrl);
     const [mode, setMode] = useState<'profile' | 'guest'>('profile');
     const [submitting, setSubmitting] = useState(false);
     const [registered, setRegistered] = useState(false);
@@ -157,7 +162,7 @@ export default function AliyahRegistration({ shulId, schedule, loading, error, u
                     <a className="registration-back" href={backUrl}>← Return to schedule</a>
                 </section>
             ) : loading ? (
-                <LoadingSkeleton variant="registration" />
+                <LoadingSkeleton variant="registration" guestRegistration={!useProfile} showDonation={Boolean(donationLink) && donationSettings?.donationBannerEnabled !== false} />
             ) : error ? (
                 <p role="alert">{error}</p>
             ) : !validSelection || !parsha ? (
@@ -255,6 +260,7 @@ export default function AliyahRegistration({ shulId, schedule, loading, error, u
                             {quotaError && <p role="status">{quotaError}</p>}
                             {policyError ? <p role="status">{policyError}</p> : emailPolicy && !emailPolicy.emailAvailable && <p>Email is currently unavailable. Registration and inbox confirmations still work.</p>}
                         </section>
+                        {donationLink && donationSettings?.donationBannerEnabled !== false && canRegister && <RegistrationDonationBanner href={donationLink} settings={donationSettings} />}
                         <div className="registration-actions">
                           <p id="registration-status" role="status">
                             {locked ? 'Your shul has locked this aliyah. Choose another aliyah from the schedule.'

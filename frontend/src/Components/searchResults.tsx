@@ -4,6 +4,9 @@ import type { NoteApplication, NoteScope } from '../readingAdjustments.ts';
 import type { Aliyah, ParshaObj } from "./parsha.tsx";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { UserDropDown } from "./dropdown.tsx";
+import { GuestReaderEditor } from './guestReaderEditor.tsx';
+import { readingAdjustmentAnchor } from '../readingAnchor.ts';
+import type { UserProfile } from '../api.ts';
 import { ReaderCard } from "./userCard.tsx";
 import type { ShulUser } from "../api.ts";
 import { ALIYAH_NOTE_MAX_LENGTH } from '../../../interfaces/readingNote.mts';
@@ -12,10 +15,12 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
     readingName: string;
     verseCount: number | null;
     disabled: boolean;
+    readerDisabled: boolean;
     noteDisabled: boolean;
     onToggleLock: () => void;
     users: ShulUser[];
     onAssignReader: (reader: ShulUser | null) => void;
+    onAssignGuest: (guest: UserProfile) => void;
     onNoteChange: (note: string) => void;
     noteScope?: NoteScope;
     onApplyNote: (note: string, scope: NoteScope) => void;
@@ -28,8 +33,10 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
     const noteButton = useRef<HTMLButtonElement>(null);
     const [noteEditorOpen, setNoteEditorOpen] = useState(false);
     const [readerCardOpen, setReaderCardOpen] = useState(false);
+    const [guestEditorOpen, setGuestEditorOpen] = useState(false);
     const [hovered, setHovered] = useState<boolean>(false);
     const hasReader = props.reader != null;
+    const pendingGuest = props.reader?.id.startsWith('pending-guest:') ?? false;
     const readerName = props.reader ? `${props.reader.firstName} ${props.reader.lastName}`.trim() : '';
 
     useEffect(() => {
@@ -49,7 +56,7 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
     );
 
     return (
-        <div className={`admin-aliyah${hovered ? "-hover" : ""}`} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+        <><div className={`admin-aliyah${hovered ? "-hover" : ""}`} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
             <div style={{ width: "7%"}}>
                 <div className="aliyah-status-icon">
                     {!hasReader ?
@@ -89,18 +96,18 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
                                 setReaderCardOpen(false);
                             }
                         }}>
-                        <button type="button" className="assigned-reader-trigger"
+                        {pendingGuest ? <span>{readerName} (guest)</span> : <button type="button" className="assigned-reader-trigger"
                             aria-expanded={readerCardOpen} aria-controls={readerCardId}
-                            onClick={() => setReaderCardOpen(true)}>{readerName}</button>
+                            onClick={() => setReaderCardOpen(true)}>{readerName}</button>}
                         <div id={readerCardId} role="group" aria-label={`Details for ${readerName}`}
-                            className="assigned-reader-preview" hidden={!readerCardOpen}>
+                            className="assigned-reader-preview" hidden={!readerCardOpen || pendingGuest}>
                             {props.reader && <ReaderCard user={props.reader} />}
                         </div>
                     </div>
                     <button type="button" className="reading-assignment-remove-button"
                         aria-label={`Remove ${readerName} from ${aliyahLabels[props.a - 1]}`}
                         title="Remove reader"
-                        disabled={props.disabled || props.locked}
+                        disabled={props.readerDisabled}
                         onClick={event => {
                             event.stopPropagation();
                             props.onAssignReader(null);
@@ -108,8 +115,12 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
                         <TrashIcon />
                     </button>
                 </div>
-                : props.locked ? "Locked" : <UserDropDown options={props.users}
-                    selected={props.reader} onSelect={props.onAssignReader} disabled={props.disabled || props.locked} />}
+                : <UserDropDown options={props.users}
+                    onGuest={() => setGuestEditorOpen(true)}
+                    selected={props.reader} onSelect={reader => {
+                        setGuestEditorOpen(false);
+                        props.onAssignReader(reader);
+                    }} disabled={props.readerDisabled} />}
             </div>
 
             <div className="admin-aliyah-verse-count">
@@ -170,11 +181,18 @@ function AdminAliyah(props: Omit<Aliyah, 'verseCount'> & {
                 </div>
             </div>}
         </div>
+        {guestEditorOpen && <GuestReaderEditor readingName={props.readingName} aliyah={aliyahLabels[props.a - 1]}
+            disabled={props.readerDisabled} onClose={() => setGuestEditorOpen(false)} onAssign={guest => {
+                props.onAssignGuest(guest);
+                setGuestEditorOpen(false);
+            }} />}
+        </>
     )
 }
 
-export function SearchResult({ reading, savedOccasions, disabled, users, onLockChange, onOccasionsChange, onReaderChange, onCountChange, onNoteChange, noteApplications, onApplyNoteScope }: {
+export function SearchResult({ reading, savedOccasions, disabled, users, onLockChange, onOccasionsChange, onReaderChange, onGuestChange, onCountChange, onNoteChange, noteApplications, onApplyNoteScope, revealRequest }: {
     reading: ParshaObj;
+    revealRequest?: number;
     savedOccasions: string[];
     disabled: boolean;
     users: ShulUser[];
@@ -182,6 +200,7 @@ export function SearchResult({ reading, savedOccasions, disabled, users, onLockC
     onOccasionsChange: (reading: ParshaObj, labels: string[]) => void;
     onCountChange: (reading: ParshaObj, count: number | null) => void;
     onReaderChange: (reading: ParshaObj, aliyah: number, reader: ShulUser | null) => void;
+    onGuestChange: (reading: ParshaObj, aliyah: number, guest: UserProfile) => void;
     onNoteChange: (reading: ParshaObj, aliyah: number, note: string) => void;
     noteApplications: Record<string, NoteApplication>;
     onApplyNoteScope: (reading: ParshaObj, aliyah: number, note: string, scope: NoteScope) => void;
@@ -195,6 +214,16 @@ export function SearchResult({ reading, savedOccasions, disabled, users, onLockC
             onCountChange(reading, nextCount === reading.defaultAliyahCount ? null : nextCount);
         }
         const [expanded, setExpanded] = useState<boolean>(false);
+        const result = useRef<HTMLDivElement>(null);
+        useEffect(() => {
+            if (!revealRequest) return;
+            setExpanded(true);
+            const frame = requestAnimationFrame(() => {
+                result.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+                result.current?.focus({ preventScroll: true });
+            });
+            return () => cancelAnimationFrame(frame);
+        }, [revealRequest]);
         const [newOccasion, setNewOccasion] = useState<string>("");
         const [draggedOccasion, setDraggedOccasion] = useState<string | null>(null);
         const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -216,7 +245,7 @@ export function SearchResult({ reading, savedOccasions, disabled, users, onLockC
         const locked = reading.locked;
 
         return (
-            <div className="reading-result">
+            <div ref={result} id={readingAdjustmentAnchor(reading)} className="reading-result" tabIndex={-1}>
                 <div className="reading-result-head">
                         <div
                             className="result-heading"
@@ -420,8 +449,10 @@ export function SearchResult({ reading, savedOccasions, disabled, users, onLockC
                                                 onApplyNote={(note, scope) => onApplyNoteScope(reading, index + 1, note, scope)}
                                                 locked={locked || reading.lockedArr[index]}
                                                 disabled={disabled || locked}
+                                                readerDisabled={disabled}
                                                 users={users}
                                                 onAssignReader={reader => onReaderChange(reading, index + 1, reader)}
+                                                onAssignGuest={guest => onGuestChange(reading, index + 1, guest)}
                                                 onToggleLock={() => onLockChange(reading, !reading.lockedArr[index], index + 1)}
                                                 available={!(reading.readers[index] || locked || reading.lockedArr[index])}
                                                 reader={reading.readers[index]}

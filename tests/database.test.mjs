@@ -20,6 +20,114 @@ function setup(t) {
 
 const guest = shulId => ({ shulId, firstName: 'Josh', lastName: 'Cohen', email: 'josh@example.com' });
 
+test('admin-created member profiles, credentials and pictures commit together without creating a session', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'gabbai-create-member-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const filename = join(directory, 'members.sqlite');
+    const db = openDatabase(filename);
+    const raw = new DatabaseSync(filename);
+    try {
+        const shul = db.createShul({ name: 'Member creation', settings: { hebYear: 5788 } });
+        const admin = db.createUser({ ...guest(shul.id), role: 'admin' });
+        const profile = { firstName: 'New', lastName: 'Member', email: 'new-member@example.com' };
+        raw.exec("CREATE TRIGGER fail_member_password BEFORE INSERT ON user_credentials BEGIN SELECT RAISE(ABORT, 'Credential storage failed'); END");
+        assert.throws(() => db.createMemberAccount(shul.id, admin.id, profile, 'hashed password'), /Credential storage failed/);
+        assert.equal(db.getUserByEmail(profile.email), null);
+        assert.equal(db.listShulUsers(shul.id).length, 1);
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_settings').get().count, 1);
+        raw.exec('DROP TRIGGER fail_member_password');
+        assert.throws(() => db.createMemberAccount(shul.id, admin.id, { ...profile, picture: Buffer.from('invalid') }, 'hashed password'));
+        assert.equal(db.getUserByEmail(profile.email), null, 'A picture failure must roll back the account and its credentials');
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_credentials').get().count, 0);
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+        const member = db.createMemberAccount(shul.id, admin.id, { ...profile, picture: png }, 'hashed password');
+        assert.equal(member.role, 'member');
+        assert.equal(db.getCredentials(profile.email).passwordHash, 'hashed password');
+        assert.deepEqual(Buffer.from(db.getPicture('users', member.id).png), png);
+        assert.equal(raw.prepare('SELECT count(*) AS count FROM user_sessions').get().count, 0);
+        assert.throws(() => db.createMemberAccount(shul.id, member.id, { ...profile, email: 'forbidden@example.com' }, 'hash'), /Only this shul/);
+        assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+    } finally { raw.close(); db.close(); }
+});
+
+test('disbanding deletes shul-owned data atomically and preserves accounts and unrelated shuls across reopening', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'gabbai-disband-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const filename = join(directory, 'disband.sqlite');
+    let db = openDatabase(filename);
+    const raw = new DatabaseSync(filename);
+    raw.exec('PRAGMA foreign_keys = ON');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+    function seed(prefix) {
+        const shul = db.createShul({ name: prefix, settings: { hebYear: 5788 } });
+        const admin = db.createUser({ ...guest(shul.id), email: `${prefix}-admin@example.com`, role: 'admin', settings: { language: 'en' } });
+        const member = db.createUser({ ...guest(shul.id), email: `${prefix}-member@example.com` });
+        const visitor = db.createUser({ ...guest(shul.id), email: `${prefix}-guest@example.com`, role: 'guest' });
+        db.setPasswordHash(admin.id, 'preserved-password-hash');
+        db.createSession(admin.id, `${prefix}-token`, Date.now() + 60000);
+        db.setPicture('users', admin.id, png);
+        db.setPicture('shuls', shul.id, png);
+        const message = db.sendShulMessage(admin.id, shul.id, { subject: 'Notice', body: 'Saved conversation', recipientIds: [member.id] });
+        db.replyToMessage(member.id, message.id, { body: 'Saved reply' });
+        const day = '2026-12-01';
+        const reading = [shul.id, day, 'Reading'];
+        raw.prepare('INSERT INTO reading_locks (shul_id, reading_date, reading_name, aliyah, locked) VALUES (?, ?, ?, 1, 1)').run(...reading);
+        raw.prepare('INSERT INTO reading_occasions VALUES (?, ?, ?, ?)').run(...reading, '[]');
+        raw.prepare('INSERT INTO reading_aliyah_counts VALUES (?, ?, ?, 3)').run(...reading);
+        raw.prepare('INSERT INTO reading_readers (shul_id, reading_date, reading_name, aliyah, user_id) VALUES (?, ?, ?, 1, ?)').run(...reading, member.id);
+        raw.prepare('INSERT INTO reading_aliyah_notes VALUES (?, ?, ?, 1, ?)').run(...reading, 'Saved note');
+        raw.prepare('INSERT INTO starred_readings VALUES (?, ?, ?, ?, 1)').run(member.id, ...reading);
+        raw.prepare('INSERT INTO shul_events (id, shul_id, name, date, time, location) VALUES (?, ?, ?, ?, ?, ?)').run(`${prefix}-event`, shul.id, 'Dinner', day, '18:00', 'Hall');
+        raw.prepare('INSERT INTO shul_link_clicks (shul_id, donation_clicks) VALUES (?, 5)').run(shul.id);
+        raw.prepare('INSERT INTO shul_notification_settings (shul_id, instant_admin_user_id) VALUES (?, ?)').run(shul.id, admin.id);
+        raw.prepare('INSERT INTO admin_daily_report_preferences VALUES (?, ?, 1)').run(shul.id, admin.id);
+        raw.prepare('INSERT INTO confirmation_email_quotas VALUES (?, ?, ?, ?, 1)').run(shul.id, 'member', member.id, day);
+        raw.prepare('INSERT INTO notification_roundups VALUES (?, ?, ?, ?)').run(shul.id, admin.id, day, day);
+        raw.prepare('INSERT INTO notification_email_outbox (id, dedupe_key, shul_id, recipient_user_id, message_id, category, subject, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(`${prefix}-email`, `${prefix}-dedupe`, shul.id, member.id, message.id, 'confirmation', 'Subject', 'Body', day);
+        raw.prepare('INSERT INTO shul_message_admin_states (message_id, user_id) VALUES (?, ?)').run(message.id, admin.id);
+        raw.prepare('INSERT INTO message_delivery_expirations VALUES (?, ?, ?, ?)').run(message.id, 'user', member.id, day);
+        return { shul: db.getShul(shul.id), admin, member, visitor, message };
+    }
+    try {
+        const target = seed('Target');
+        const other = seed('Other');
+        const tables = raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name);
+        const snapshot = () => Object.fromEntries(tables.map(table => [table, raw.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+        const before = snapshot();
+        const confirmation = { name: target.shul.name, acknowledgeDeletion: true };
+        raw.exec("CREATE TRIGGER fail_disband BEFORE DELETE ON shuls BEGIN SELECT RAISE(ABORT, 'Deletion failed'); END");
+        assert.throws(() => db.disbandShul(target.shul.id, target.admin.id, confirmation), /Deletion failed/);
+        assert.deepEqual(snapshot(), before, 'Any failure must restore users, messages, notifications and shul data');
+        raw.exec('DROP TRIGGER fail_disband');
+        db.disbandShul(target.shul.id, target.admin.id, confirmation);
+        assert.equal(db.getShul(target.shul.id), null);
+        assert.equal(db.getShulByCode(target.shul.code), null);
+        for (const table of tables.filter(table => raw.prepare(`PRAGMA table_info(${table})`).all().some(column => column.name === 'shul_id'))) {
+            assert.equal(raw.prepare(`SELECT count(*) AS count FROM ${table} WHERE shul_id = ?`).get(target.shul.id).count, 0, table);
+            assert.deepEqual(raw.prepare(`SELECT * FROM ${table} WHERE shul_id = ? ORDER BY rowid`).all(other.shul.id), before[table].filter(row => row.shul_id === other.shul.id), `${table}: other shul is unchanged`);
+        }
+        for (const table of ['message_recipients', 'message_replies', 'shul_message_receipts', 'shul_message_admin_states', 'message_delivery_expirations'])
+            assert.equal(raw.prepare(`SELECT count(*) AS count FROM ${table} WHERE message_id = ?`).get(target.message.id).count, 0, table);
+        assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+        assert.equal(db.claimNotificationEmail(new Date('2026-12-01T18:00:00Z')).id, 'Other-email', 'Only the surviving shul can send queued mail');
+        db.close();
+        db = openDatabase(filename);
+        assert.equal(db.getShul(target.shul.id), null);
+        for (const user of [target.admin, target.member, target.visitor]) {
+            const saved = db.getUser(user.id);
+            assert.equal(saved.shulId, null);
+            assert.equal(saved.role, user.role === 'admin' ? 'member' : user.role);
+            assert.deepEqual(saved.settings, user.settings);
+            assert.deepEqual(saved.assignedReadings, []);
+        }
+        assert.equal(db.getCredentials(target.admin.email).passwordHash, 'preserved-password-hash');
+        assert.equal(db.getSessionUserId('Target-token'), target.admin.id);
+        assert.deepEqual(Buffer.from(db.getPicture('users', target.admin.id).png), png);
+        assert.deepEqual(db.getShul(other.shul.id), other.shul);
+    } finally { raw.close(); db.close(); }
+});
+
 test('Torah service day and time persist, support clearing, and retain their original version', t => {
     const directory = mkdtempSync(join(tmpdir(), 'gabbai-service-time-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -149,7 +257,7 @@ test('optional membership migration preserves profiles and discarded accounts su
     } finally { db.close(); }
     const legacy = new DatabaseSync(path);
     try {
-        legacy.exec('PRAGMA foreign_keys = OFF');
+        legacy.exec('PRAGMA foreign_keys = OFF; ALTER TABLE users DROP COLUMN frozen');
         legacy.exec(readFileSync(new URL('../backend/database/migrations/007_guest_role.sql', import.meta.url), 'utf8'));
         legacy.exec('DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 13');
     } finally { legacy.close(); }
@@ -219,7 +327,7 @@ test('code migration backfills existing shuls and preserves letter codes across 
     } finally { db.close(); }
     const legacy = new DatabaseSync(path);
     try {
-        legacy.exec('DROP TABLE shul_codes; DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 10;');
+        legacy.exec('ALTER TABLE users DROP COLUMN frozen; DROP TABLE shul_codes; DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 10;');
     } finally { legacy.close(); }
     db = openDatabase(path);
     try {
@@ -256,7 +364,7 @@ test('numeric shul codes migrate to letters while retaining DEMO and membership'
     } finally { db.close(); }
     const raw = new DatabaseSync(path);
     try {
-        raw.exec('DROP TABLE shul_codes; DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 11;');
+        raw.exec('ALTER TABLE users DROP COLUMN frozen; DROP TABLE shul_codes; DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 11;');
         raw.exec(readFileSync(new URL('../backend/database/migrations/010_shul_codes.sql', import.meta.url), 'utf8'));
         raw.prepare('INSERT INTO shul_codes (shul_id, code) VALUES (?, ?)').run(shul.id, '0123');
     } finally { raw.close(); }
@@ -288,7 +396,7 @@ test('demo code repair preserves edited user profiles and unrelated shul codes',
         const codes = new Set(raw.prepare('SELECT code FROM shul_codes').all().map(row => row.code));
         const wrong = ['WTUL', 'TEST', 'ABCD'].find(code => !codes.has(code));
         raw.prepare('UPDATE shul_codes SET code = ? WHERE shul_id = ?').run(wrong, demo.shulId);
-        raw.exec('DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 12');
+        raw.exec('ALTER TABLE users DROP COLUMN frozen; DROP TABLE IF EXISTS auth_attempts; DROP TABLE IF EXISTS user_sessions; DROP TABLE IF EXISTS user_credentials; DELETE FROM schema_migrations WHERE version >= 12');
     } finally { raw.close(); }
     db = openDatabase(path);
     try {

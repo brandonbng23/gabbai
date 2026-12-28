@@ -70,7 +70,7 @@ export default function NotificationSettings({ shulId }: { shulId: string }) {
         <h2 id="notification-settings-heading">Communication Settings</h2>
         <p>Manage registration summaries and new-booking alerts for your admins.</p>
         {error && <p role="alert">{error} {!settings && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button>}</p>}
-        {!settings ? !error && <LoadingSkeleton variant="users" /> : <form onSubmit={save}>
+        {!settings ? !error && <LoadingSkeleton variant="notifications" /> : <form onSubmit={save}>
             <section className="notification-section" aria-labelledby="registration-reports-heading">
                 <h3 id="registration-reports-heading">Registration Summaries</h3>
                 <p>A scheduled summary of upcoming readings: who is registered for each aliyah and which slots still need a reader.</p>

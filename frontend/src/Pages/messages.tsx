@@ -154,7 +154,8 @@ export default function Messages({ user }: { user: User }) {
             {!compose ? <button
                 type="button"
                 className="inbox-compose"
-                disabled={actionBusy}
+                disabled={actionBusy || !user.shulId || user.frozen}
+                title={!user.shulId ? 'Join a shul to send messages' : undefined}
                 onClick={() => { setCompose(true); setSelectedMsg(null); setComposeNotice(''); }}
             >
                 <PaperPlaneIcon />
@@ -171,6 +172,7 @@ export default function Messages({ user }: { user: User }) {
              </button>
             }
         </header>
+        {!user.shulId && <p className="membership-notice">You can read and organize your saved messages. <a href="/schedule">Join a Shul</a> to send new messages or reply to its conversations.</p>}
         <div className="inbox">
             <div className="message-list-panel">
                 <div className="msg-filters" role="group" aria-label="Message filters">

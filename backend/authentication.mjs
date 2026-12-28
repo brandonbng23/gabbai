@@ -2,12 +2,17 @@ import { createHash, randomBytes } from 'node:crypto';
 import { hashPassword, verifyPassword } from './passwords.mjs';
 import { validateKeys } from './database/settings.mjs';
 import { userTitles } from '../interfaces/titles.mts';
+import { HDate } from '@hebcal/core';
+import { publishedAssignments, shulScheduleCalendar, schedulePublicationDates } from './scheduleRelease.mjs';
+import { decodePicture } from './pictures.mjs';
 
 const cookieName = 'gabbai_session';
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash('sha256').update(value).digest('hex');
 
-export function installAuthentication(app, database, { development, preview, fallbackUserId }) {
+export function installAuthentication(app, database, { development, preview, fallbackUserId, clock = () => new Date() }) {
+    const sessionUser = user => !user?.shulId ? user : { ...user,
+        assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day, false, schedulePublicationDates(database, user.shulId)) };
     if (process.env.GABBAI_TRUST_PROXY?.trim().toLowerCase() === 'true') app.set('trust proxy', 1);
     if (development) {
         // Loopback binding alone does not prevent a hostile hostname from
@@ -29,6 +34,11 @@ export function installAuthentication(app, database, { development, preview, fal
             const origin = req.get('origin');
             if ((origin && origin !== `${req.protocol}://${req.host}`) || req.get('sec-fetch-site') === 'cross-site')
                 return res.status(403).json({ error: 'This request must come from Gabbai.' });
+            // Keep sessions usable for viewing, but enforce the current freeze state on every write.
+            if (req.currentUserId && database.getUser(req.currentUserId)?.frozen
+                && !['/auth/signin', '/auth/signout', '/auth/demo'].includes(req.path.replace(/\/$/, ''))) {
+                return res.status(403).json({ error: 'Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.' });
+            }
         }
         next();
     });
@@ -80,29 +90,95 @@ export function installAuthentication(app, database, { development, preview, fal
             database.createSession(user.id, digest(token), Date.now() + sessionAge);
             revokePrevious(req);
             setCookie(res, token);
-            return res.json(user);
+            return res.json(sessionUser(user));
         } catch (error) { return failure(error, res, next); }
     });
 
-    app.post('/api/auth/register', async (req, res, next) => {
+    app.post(['/api/auth/register', '/api/auth/register-shul'], async (req, res, next) => {
         res.set('Cache-Control', 'no-store');
         if (limited(req, res, 'register', 5)) return;
         try {
-            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'phone', 'email', 'password', 'shulCode'], 'registration');
+            const newShul = req.path.replace(/\/$/, '') === '/api/auth/register-shul';
+            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'phone', 'email', 'password',
+                ...(newShul ? ['shulName', 'shulAddress'] : ['shulCode'])], 'registration');
             for (const [key, value] of Object.entries(req.body)) {
                 if (typeof value !== 'string' || value.length > (key === 'password' ? 128 : 254))
                     throw new TypeError('Enter valid registration details.');
             }
             if (!userTitles.includes(req.body.title)) throw new TypeError('Choose a title from the list.');
             // Check profile/code validity before performing the password derivation.
-            if (!database.getShulByCode(req.body.shulCode)) throw new TypeError('No shul matches that code.');
-            const { password, ...profile } = req.body;
+            if (newShul) {
+                if (typeof req.body.shulName !== 'string' || !req.body.shulName.trim()) throw new TypeError('Enter your shul’s name.');
+            } else if (!database.getShulByCode(req.body.shulCode)) throw new TypeError('No shul matches that code.');
+            const { password, shulName, shulAddress, ...profile } = req.body;
             const passwordHash = await hashPassword(password);
             const token = randomBytes(32).toString('hex');
-            const user = database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
+            const user = newShul
+                ? database.createShulAccount(profile, { name: shulName, address: shulAddress ?? '',
+                    settings: { hebYear: new HDate().getFullYear() } }, passwordHash, digest(token), Date.now() + sessionAge)
+                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
             revokePrevious(req);
             setCookie(res, token);
-            return res.status(201).json(user);
+            return res.status(201).json(sessionUser(user));
+        } catch (error) { return failure(error, res, next); }
+    });
+
+    app.post('/api/shuls/:id/users', async (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        const actor = req.currentUserId ? database.getUser(req.currentUserId) : null;
+        if (!actor) return res.status(401).json({ error: 'Sign in to create a member account.' });
+        if (actor.frozen || actor.role !== 'admin' || actor.shulId !== req.params.id)
+            return res.status(403).json({ error: 'Only this shul’s active administrators can create member accounts.' });
+        if (limited(req, res, 'create-member', 20)) return;
+        try {
+            validateKeys(req.body, ['title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone', 'password', 'picture'], 'member account');
+            const { password, picture, ...profile } = req.body;
+            for (const value of Object.values(profile)) {
+                if (typeof value !== 'string' || value.length > 254) throw new TypeError('Enter valid member details.');
+            }
+            for (const key of ['firstName', 'lastName', 'email']) {
+                if (typeof profile[key] !== 'string' || !profile[key].trim()) throw new TypeError('Enter the member’s first name, last name, and email.');
+            }
+            if (profile.title && !userTitles.includes(profile.title)) throw new TypeError('Choose a title from the list.');
+            // Validate the email and picture before performing password derivation.
+            const existing = database.getCredentials(profile.email);
+            if (existing) return res.status(409).json({ error: 'This email already belongs to a profile. Use another email or edit the existing profile.' });
+            const png = picture === undefined ? undefined : decodePicture(picture);
+            const passwordHash = await hashPassword(password);
+            const user = database.createMemberAccount(req.params.id, actor.id, { ...profile, ...(png !== undefined ? { picture: png } : {}) }, passwordHash);
+            const { id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen } = user;
+            return res.status(201).json({ id, firstName, lastName, email, role, title, assignedReadings, frozen,
+                ...(pictureUrl ? { pictureUrl } : {}) });
+        } catch (error) {
+            if (error.message?.includes('UNIQUE constraint failed: users.email'))
+                return res.status(409).json({ error: 'This email already belongs to a profile. Use another email or edit the existing profile.' });
+            return failure(error, res, next);
+        }
+    });
+
+    app.post('/api/auth/join-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to join a shul.' });
+        if (limited(req, res, 'join-shul', 10)) return;
+        try {
+            validateKeys(req.body, ['shulCode'], 'shul membership');
+            return res.json(sessionUser(database.joinShul(req.sessionUserId, req.body.shulCode)));
+        } catch (error) { return failure(error, res, next); }
+    });
+
+    app.post('/api/auth/create-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to register your shul.' });
+        if (limited(req, res, 'register', 5)) return;
+        try {
+            validateKeys(req.body, ['shulName', 'shulAddress', 'currentShulId'], 'shul registration');
+            const { shulName, shulAddress = '', currentShulId } = req.body;
+            if (typeof shulName !== 'string' || !shulName.trim() || shulName.length > 254
+                || typeof shulAddress !== 'string' || shulAddress.length > 254
+                || !(currentShulId === null || typeof currentShulId === 'string'))
+                throw new TypeError('Enter valid shul details.');
+            return res.status(201).json(database.createShulForUser(req.sessionUserId,
+                { name: shulName, address: shulAddress, settings: { hebYear: new HDate().getFullYear() } }, currentShulId));
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -121,7 +197,7 @@ export function installAuthentication(app, database, { development, preview, fal
             database.createSession(credentials.userId, digest(token), Date.now() + sessionAge, credentials.passwordHash);
             revokePrevious(req);
             setCookie(res, token);
-            return res.json(database.getUser(credentials.userId));
+            return res.json(sessionUser(database.getUser(credentials.userId)));
         } catch (error) { return failure(error, res, next); }
     });
 
