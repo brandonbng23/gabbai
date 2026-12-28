@@ -210,6 +210,19 @@ export interface Shul extends ShulSummary, DonationDisplaySettings {
 }
 
 export type Settings = Shul['settings'];
+export type ScheduleCalendar = NonNullable<Shul['scheduleCalendar']>;
+
+export async function updateSchedulePublication(id: string, year: number, congregationDate: string): Promise<ScheduleCalendar> {
+    const response = await fetch(`/api/shuls/${encodeURIComponent(id)}/schedule-years/${year}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ congregationDate }),
+    });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to save the publication date. Please try again.');
+    }
+    return response.json();
+}
+
 export type SettingsPatch = Partial<Omit<Settings, 'yontifs' | 'triennial'>> & {
     yontifs?: Partial<Settings['yontifs']>;
     triennial?: Partial<Settings['triennial']>;

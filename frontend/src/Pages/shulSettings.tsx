@@ -1,3 +1,4 @@
+import { SchedulePublication } from '../Components/schedulePublication.tsx';
 import { ShulDonationsEditor } from '../Components/shulDonationsEditor.tsx';
 import { useShulLinkAnalytics } from '../shulLinkAnalytics.ts';
 import { DismissMessageButton } from '../Components/dismissMessageButton.tsx';
@@ -321,7 +322,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     const [adjustmentYear, setAdjustmentYear] = useState('all');
     const scheduleYears = [...new Set(schedule.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
     const adjustmentSchedule = schedule.filter(reading => adjustmentYear === 'all' || String(reading.hebrewYear) === adjustmentYear);
-    const privateYear = schedule.find(reading => reading.privatePreview);
     const [search, setSearch] = useState<string>("");
     const [readingToReveal, setReadingToReveal] = useState<{ key: string; request: number } | null>(null);
     function revealReading(reading: Pick<ParshaObj, 'dateString' | 'desc'>) {
@@ -904,17 +904,24 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         <div className="settings-section-header">
                             <div><h2 id="adjustments-heading">Reading Adjustments</h2><p>Search for a reading. Then, manage its details, aliyot, and readers.</p></div>
                         </div>
-                        {privateYear && <p className="schedule-release-notice" role="note">Hebrew year {privateYear.hebrewYear} is a private administrator preview. Its saved adjustments remain private until July 1, when congregation viewing and registration open automatically.</p>}
-                        <form className="settings-edit-form" onSubmit={publishReadingAdjustments}>
-                            <fieldset className="settings-fieldset" disabled={busy || scheduleLoading || Boolean(scheduleError)}>
-                                <legend className="visually-hidden">Reading adjustments</legend>
+                        <div className="schedule-year-controls">
                                 {scheduleYears.length > 0 && <div className="schedule-year-filter">
                                     <label htmlFor="adjustment-year">Hebrew year</label>
-                                    <select id="adjustment-year" value={adjustmentYear} onChange={event => { setAdjustmentYear(event.target.value); setReadingToReveal(null); }}>
-                                        <option value="all">All available years</option>
+                                    <select disabled={busy || scheduleLoading} id="adjustment-year" value={adjustmentYear} onChange={event => { setAdjustmentYear(event.target.value); setReadingToReveal(null); }}>
+                                        <option value="all">Next 30 Days</option>
                                         {scheduleYears.map(year => <option value={year} key={year}>{year}{schedule.some(reading => reading.hebrewYear === year && reading.privatePreview) ? ' · Private preview' : ' · Published'}</option>)}
                                     </select>
                                 </div>}
+                            {shul.scheduleCalendar && <SchedulePublication
+                                key={`${shul.id}:${adjustmentYear}`}
+                                shulId={shul.id} calendar={shul.scheduleCalendar}
+                                year={adjustmentYear === 'all' ? shul.scheduleCalendar.currentYear + 1 : Number(adjustmentYear)}
+                                disabled={busy || scheduleLoading}
+                                onSaved={scheduleCalendar => onSaved({ ...shul, scheduleCalendar })} />}
+                        </div>
+                        <form className="settings-edit-form" onSubmit={publishReadingAdjustments}>
+                            <fieldset className="settings-fieldset" disabled={busy || scheduleLoading || Boolean(scheduleError)}>
+                                <legend className="visually-hidden">Reading adjustments</legend>
                                 <div className="reading-search">
                                     <label htmlFor="reading-search">Search by Parsha or Yontif name</label>
                                     <div className="reading-search-control">

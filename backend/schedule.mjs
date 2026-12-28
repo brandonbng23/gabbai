@@ -4,12 +4,13 @@ import { Settings } from "../core/settings.mts";
 import { settingsForSchedule } from "./database/settings.mjs";
 import { HDate } from '@hebcal/core';
 import { countVerses } from '../core/verseCount.mts';
-import { publishedAssignments, scheduleRelease, shulScheduleCalendar } from './scheduleRelease.mjs';
+import { publishedAssignments, scheduleRelease, shulScheduleCalendar, schedulePublicationDates } from './scheduleRelease.mjs';
 
 // Keep generation of an individual year separate from audience-specific release rules.
 export function getReleasedShulSchedule(database, shulId, { now = new Date(), preview = false, year } = {}) {
     const calendar = shulScheduleCalendar(database, shulId, now);
-    const years = year === undefined ? calendar.years : [scheduleRelease(year, calendar.day)];
+    const dates = schedulePublicationDates(database, shulId);
+    const years = year === undefined ? calendar.years : [scheduleRelease(year, calendar.day, dates[year])];
     if (year !== undefined && years.some(entry => entry.status === 'upcoming' || (!preview && entry.status !== 'published'))) {
         throw Object.assign(new Error('This schedule has not been released yet.'), { status: 404 });
     }
@@ -18,7 +19,7 @@ export function getReleasedShulSchedule(database, shulId, { now = new Date(), pr
             hebrewYear: entry.year, congregationReleaseDate: entry.congregationDate,
             privatePreview: entry.status === 'preview',
             readers: reading.readers.map(reader => !reader || preview ? reader : { ...reader,
-                assignedReadings: publishedAssignments(reader.assignedReadings, calendar.day) }),
+                assignedReadings: publishedAssignments(reader.assignedReadings, calendar.day, false, dates) }),
         })))
         .sort((a, b) => a.dateString.localeCompare(b.dateString) || a.desc.localeCompare(b.desc))
         .map((reading, index) => ({ ...reading, id: index + 1 }));
@@ -97,7 +98,7 @@ export function getShulSchedule(database, shulId, year) {
 export function getAssignedReadingDetails(database, user, { now, preview = false } = {}) {
     const schedules = new Map();
     const assignments = now && user.shulId
-        ? publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, now).day, preview)
+        ? publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, now).day, preview, schedulePublicationDates(database, user.shulId))
         : user.assignedReadings;
     return assignments.map(assignment => {
         if (!user.shulId) return { ...assignment, gregDate: null, hDate: null, psukim: null, verseCount: null };
@@ -135,7 +136,7 @@ export function getGuestReadingDetails(database, userId, options) {
             const { id, firstName, lastName, title, pictureUrl, role, assignedReadings } = reader;
             return { ...reading, registrationType: 'guest', shulId, shulName,
                 reader: { id, firstName, lastName, title, role, assignedReadings: options?.now
-                    ? publishedAssignments(assignedReadings, shulScheduleCalendar(database, shulId, options.now).day) : assignedReadings,
+                    ? publishedAssignments(assignedReadings, shulScheduleCalendar(database, shulId, options.now).day, false, schedulePublicationDates(database, shulId)) : assignedReadings,
                     ...(pictureUrl ? { pictureUrl } : {}) } };
         });
     });

@@ -7428,3 +7428,41 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .schedule-year-filter select { max-width: 100%; min-width: 160px; padding: 8px 12px; border: 1px solid #504f52; border-radius: 8px; background: #302f30; color: #f6f5f7; font: inherit; }
 .schedule-year-filter select:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 2px; }
 .schedule-release-notice { padding: 12px 16px; border: 1px solid #8bc8ff33; border-radius: 8px; background: #8bc8ff0a; color: #bdbcc4; font-size: 14px; line-height: 1.5; }
+
+.schedule-year-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 20px; }
+.settings-section-header + .schedule-year-controls { margin-block: 12px; }
+.schedule-year-controls + .settings-edit-form { margin-top: 12px; }
+.schedule-year-controls .schedule-year-filter { margin: 0; }
+.schedule-year-controls .schedule-year-filter select {
+    appearance: none;
+    padding-right: 28px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23f6f5f7' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+}
+.schedule-publication { position: relative; min-width: 0; max-width: 100%; color: #bdbcc4; font: 400 13px/1.5 Fustat, sans-serif; }
+.schedule-publication summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; list-style: none; cursor: pointer; }
+.schedule-publication summary::-webkit-details-marker { display: none; }
+.schedule-publication summary[aria-disabled="true"] { opacity: .5; cursor: default; }
+.schedule-publication time { color: #f6f5f7; }
+.schedule-publication-change { color: #8bc8ff; }
+.schedule-publication summary:hover .schedule-publication-change { text-decoration: underline; }
+.schedule-publication summary:focus-visible,
+.schedule-publication-editor input:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 3px; border-radius: 4px; }
+.schedule-publication-editor { position: absolute; z-index: 4; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; width: 340px; max-width: calc(100vw - 48px); padding: 16px; border: 1px solid #504f52; border-radius: 10px; background: #302f30; box-shadow: 0 8px 24px #0005; }
+.schedule-publication-editor label { color: #f6f5f7; }
+.schedule-publication-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.schedule-publication-heading label { margin: 0; }
+.schedule-publication-reset { flex-shrink: 0; padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; color: #8bc8ff; font: inherit; font-size: 12px; cursor: pointer; }
+.schedule-publication-reset:hover:enabled { text-decoration: underline; }
+.schedule-publication-reset:disabled { opacity: .4; cursor: default; }
+.schedule-publication-reset:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 2px; }
+.schedule-publication-editor input { min-width: 0; width: 100%; padding: 8px 12px; border: 1px solid #504f52; border-radius: 8px; background: #262527; color: #f6f5f7; color-scheme: dark; font: inherit; }
+.schedule-publication-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.schedule-publication-actions .submit-btn { margin: 0; }
+.schedule-publication-help { color: #bdbcc4; font-size: 12px; }
+.schedule-publication-error { color: #f5b1b1; font-size: 12px; }
+@media (max-width: 650px) {
+    .schedule-publication { flex-basis: 100%; }
+    .schedule-publication-editor { position: static; width: 100%; max-width: 100%; margin-top: 8px; box-shadow: none; }
+}

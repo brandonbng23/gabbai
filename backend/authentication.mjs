@@ -3,7 +3,7 @@ import { hashPassword, verifyPassword } from './passwords.mjs';
 import { validateKeys } from './database/settings.mjs';
 import { userTitles } from '../interfaces/titles.mts';
 import { HDate } from '@hebcal/core';
-import { publishedAssignments, shulScheduleCalendar } from './scheduleRelease.mjs';
+import { publishedAssignments, shulScheduleCalendar, schedulePublicationDates } from './scheduleRelease.mjs';
 import { decodePicture } from './pictures.mjs';
 
 const cookieName = 'gabbai_session';
@@ -12,7 +12,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 
 export function installAuthentication(app, database, { development, preview, fallbackUserId, clock = () => new Date() }) {
     const sessionUser = user => !user?.shulId ? user : { ...user,
-        assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day) };
+        assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day, false, schedulePublicationDates(database, user.shulId)) };
     if (process.env.GABBAI_TRUST_PROXY?.trim().toLowerCase() === 'true') app.set('trust proxy', 1);
     if (development) {
         // Loopback binding alone does not prevent a hostile hostname from

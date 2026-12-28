@@ -89,6 +89,7 @@ function App() {
 
     const shulId = shul?.id;
     const scheduleSettings = shul?.settings;
+    const scheduleCalendar = shul?.scheduleCalendar;
     useEffect(() => {
         if (!shulId || !scheduleSettings || (!isSchedulePage && !isRegistrationPage && !isShulSettingsPage)
             || (withoutShul && (isRegistrationPage || isShulSettingsPage))) return;
@@ -113,7 +114,7 @@ function App() {
         }
         void loadSchedule();
         return () => controller.abort();
-    }, [shulId, scheduleSettings, isSchedulePage, isRegistrationPage, isShulSettingsPage, withoutShul]);
+    }, [shulId, scheduleSettings, scheduleCalendar, isSchedulePage, isRegistrationPage, isShulSettingsPage, withoutShul]);
 
     function handleReadingCancelled(dateString: string, desc: string, aliyah: number): void {
         const keepReading = (reading: { dateString: string; desc: string; aliyah: number }) =>
@@ -165,7 +166,7 @@ function App() {
               : error ? <div className="page-message" role="alert">{error} <a href="/schedule">Back to schedule</a></div>
               : !shul ? <p className="page-message">Your account is not associated with a shul. Contact your shul administrator.</p>
               : isShulSettingsPage ? (
-                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={updated => setShul(previous => ({ ...updated, scheduleCalendar: previous?.scheduleCalendar }))}
+                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={updated => setShul(previous => ({ ...updated, scheduleCalendar: updated.scheduleCalendar ?? previous?.scheduleCalendar }))}
                     events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error}
                     onEventsChanged={shulEvents.setEvents} onEventsRetry={shulEvents.retry}
                     onReadingUpdated={(updated) => setSchedule((previous) => previous.map((reading) =>

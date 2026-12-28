@@ -484,6 +484,28 @@ export function createApp(database, {
         return res.json(shulScheduleCalendar(database, req.params.id, app.locals.scheduleClock()));
     });
 
+    app.patch('/api/shuls/:id/schedule-years/:year', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        const actor = req.currentUserId ? database.getUser(req.currentUserId) : null;
+        if (!actor) return res.status(401).json({ error: 'Sign in to change the publication date.' });
+        if (actor.role !== 'admin' || actor.shulId !== req.params.id)
+            return res.status(403).json({ error: 'Only this shul’s administrators can change its publication dates.' });
+        if (!database.getShul(req.params.id)) return res.status(404).json({ error: 'Shul not found.' });
+        try {
+            validateKeys(req.body, ['congregationDate'], 'schedule publication');
+            const year = Number(req.params.year);
+            const now = app.locals.scheduleClock();
+            const calendar = shulScheduleCalendar(database, req.params.id, now);
+            if (!Number.isInteger(year) || !calendar.years.some(entry => entry.year === year))
+                throw new TypeError('Choose the current or next Hebrew year.');
+            database.setSchedulePublicationDate(req.params.id, year, req.body.congregationDate);
+            return res.json(shulScheduleCalendar(database, req.params.id, now));
+        } catch (error) {
+            if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            return next(error);
+        }
+    });
+
     app.get("/api/schedule", (req, res) => {
         res.set("Cache-Control", "no-store");
         const year = req.query.year === undefined ? undefined : Number(req.query.year);

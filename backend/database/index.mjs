@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultShulSettings, mergeShulSettings, serializeUserSettings, validateKeys } from './settings.mjs';
 import { createMessagingRepository } from './messages.mjs';
 import { createNotificationRepository } from './notifications.mjs';
+import { earliestPublicationDate } from '../scheduleRelease.mjs';
 
 export const defaultDatabasePath = fileURLToPath(new URL('../../data/gabbai.sqlite', import.meta.url));
 const shulFields = ['name', 'websiteUrl', 'donationUrl', 'email', 'phone', 'address', 'torahServiceDay', 'torahServiceTime', 'donationButtonText', 'donationHeadline', 'donationMessage', 'donationHighlightEnabled', 'donationBannerEnabled'];
@@ -128,7 +129,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = OFF');
         transaction(() => {
             const version = db.prepare('SELECT max(version) AS version FROM schema_migrations').get().version ?? 0;
-            if (version > 35) throw new Error('Database schema is newer than this application');
+            if (version > 36) throw new Error('Database schema is newer than this application');
             if (version < 1) {
                 db.exec(readFileSync(new URL('./migrations/001_profiles.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(1);
@@ -285,6 +286,10 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 if (!db.prepare('PRAGMA table_info(shuls)').all().some(column => column.name === 'donation_headline'))
                     db.exec(readFileSync(new URL('./migrations/035_donation_display.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(35);
+            }
+            if (version < 36) {
+                db.exec(readFileSync(new URL('./migrations/036_schedule_publication_dates.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(36);
             }
         });
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = ON');
@@ -498,6 +503,24 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 AND reading_date = ? AND reading_name = ? AND aliyah = ?`).run(...values);
         },
         getShul,
+        listSchedulePublicationDates(shulId) {
+            return db.prepare('SELECT hebrew_year AS year, congregation_date AS congregationDate FROM schedule_publication_dates WHERE shul_id = ?')
+                .all(shulId).map(row => ({ year: row.year, congregationDate: row.congregationDate }));
+        },
+        setSchedulePublicationDate(shulId, year, congregationDate) {
+            requireRecord(getShul(shulId), 'Shul');
+            if (!Number.isInteger(year) || year < 1 || year > 9999) throw new TypeError('Choose a valid Hebrew year.');
+            if (typeof congregationDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(congregationDate)
+                || !Number.isFinite(Date.parse(`${congregationDate}T12:00:00Z`))
+                || new Date(`${congregationDate}T12:00:00Z`).toISOString().slice(0, 10) !== congregationDate)
+                throw new TypeError('Choose a valid congregation publication date.');
+            const earliestDate = earliestPublicationDate(year);
+            if (congregationDate < earliestDate)
+                throw new TypeError(`Publication cannot be earlier than July 1, ${earliestDate.slice(0, 4)}.`);
+            db.prepare(`INSERT INTO schedule_publication_dates (shul_id, hebrew_year, congregation_date) VALUES (?, ?, ?)
+                ON CONFLICT (shul_id, hebrew_year) DO UPDATE SET congregation_date = excluded.congregation_date`)
+                .run(shulId, year, congregationDate);
+        },
         getPicture(kind, id) {
             if (!['users', 'shuls'].includes(kind)) throw new TypeError('Invalid picture owner');
             const table = kind === 'users' ? 'user_pictures' : 'shul_pictures';

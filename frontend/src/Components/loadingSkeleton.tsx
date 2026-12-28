@@ -164,7 +164,13 @@ function Administration({ management }: { management: boolean }) {
                     </div>
                     <Block width="140px" /><Details count={4} /><Block width="200px" /><Details count={3} />
                 </div>
-                <FormPanel fields={3} /><FormPanel fields={6} />
+                <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" />
+                    <div className="schedule-year-controls">
+                        <div className="skeleton-field"><Block width="90px" className="skeleton-label" /><Block width="190px" className="skeleton-input" /></div>
+                        <div className="skeleton-actions"><Block width="230px" className="skeleton-label" /><Block width="70px" className="skeleton-label" /></div>
+                    </div>
+                    <Details count={1} editable /><FormFooter />
+                </div><FormPanel fields={6} />
                 <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Events /><Details count={6} /><Block className="skeleton-change-log" /></div>
                 <div className="content-panel skeleton-form"><Block width="140px" className="skeleton-title" /><Details count={2} /><Block className="skeleton-textarea" />
                     <Block width="38px" className="skeleton-toggle" /><div className="donation-highlight-preview"><div className="shul-event-card skeleton-card-content"><Block width="80%" /><Block /><Block width="90%" /></div></div>
