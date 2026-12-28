@@ -56,11 +56,11 @@ export default function MyShul({ shul, events, eventsLoading, eventsError }: { s
               <section className="my-shul-card" aria-labelledby="shul-schedule-heading">
                 <h2 id="shul-schedule-heading">Reading preferences</h2>
                 <dl>
-                <div><dt>Hebrew Year</dt><dd>{settings.hebYear}</dd></div>
+                <div><dt>Hebrew Year</dt><dd>{shul.scheduleCalendar?.currentYear ?? settings.hebYear}</dd></div>
                 <div><dt>Calendar</dt><dd>{settings.il ? 'Israel' : 'Diaspora'}</dd></div>
                 <div><dt>Aliyot</dt><dd>{settings.a}</dd></div>
                 <div><dt>Reading Cycle</dt><dd>{settings.triennial.tri ? 'Triennial' : 'Annual'}</dd></div>
-                {settings.triennial.tri && <div><dt>Triennial Year</dt><dd>{['First', 'Second', 'Third'][(settings.hebYear + 1) % 3]}</dd></div>}
+                {settings.triennial.tri && <div><dt>Triennial Year</dt><dd>{['First', 'Second', 'Third'][((shul.scheduleCalendar?.currentYear ?? settings.hebYear) + 1) % 3]}</dd></div>}
                 <div><dt>Maftir</dt><dd>{settings.triennial.triMaftir ? 'Triennial' : settings.triennial.tradMaftir ? 'Traditional' : 'Disabled'}</dd></div>
                 </dl>
               </section>

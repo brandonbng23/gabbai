@@ -24,7 +24,7 @@ async function setup(t) {
         db.createSession(user.id, createHash('sha256').update(token).digest('hex'), Date.now() + 120_000);
         return `gabbai_session=${token}`;
     });
-    const server = createApp(db, { development: false, preview: false }).listen(0, '127.0.0.1');
+    const server = createApp(db, { development: false, preview: false, clock: () => new Date('2027-10-01T12:00:00Z') }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(async () => {
         await new Promise(resolve => server.close(resolve));

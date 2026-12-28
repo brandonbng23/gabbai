@@ -7423,3 +7423,8 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .donation-visibility-toggle[aria-checked="true"] .donation-visibility-track::after { transform: translateX(16px); background: #152b40; }
 .donation-visibility-toggle:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 2px; }
 .donation-visibility-toggle:disabled { opacity: .5; cursor: wait; }
+
+.schedule-year-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; color: #bdbcc4; font: 400 14px/1.5 Fustat, sans-serif; }
+.schedule-year-filter select { max-width: 100%; min-width: 160px; padding: 8px 12px; border: 1px solid #504f52; border-radius: 8px; background: #302f30; color: #f6f5f7; font: inherit; }
+.schedule-year-filter select:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 2px; }
+.schedule-release-notice { padding: 12px 16px; border: 1px solid #8bc8ff33; border-radius: 8px; background: #8bc8ff0a; color: #bdbcc4; font-size: 14px; line-height: 1.5; }

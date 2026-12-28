@@ -6,16 +6,18 @@ import { installEventRoutes } from './events.mjs';
 import { installAnalyticsRoutes } from './analytics.mjs';
 import { createNotificationService, installNotificationRoutes } from './notifications.mjs';
 import { fileURLToPath } from "node:url";
-import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getShulSchedule } from "./schedule.mjs";
+import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getReleasedShulSchedule } from "./schedule.mjs";
 import { openDatabase } from "./database/index.mjs";
 import { ensureDemoUser } from "./database/demo.mjs";
 import { validateKeys } from "./database/settings.mjs";
 import { decodePicture, maxPictureBytes } from './pictures.mjs';
+import { shulScheduleCalendar } from './scheduleRelease.mjs';
 import { userTitles } from '../interfaces/titles.mts';
 
 export function createApp(database, {
     development = process.env.NODE_ENV === "development",
     devUserId = process.env.GABBAI_DEV_USER_ID,
+    clock = () => new Date(),
     preview = process.env.GABBAI_PREVIEW_MODE?.trim().toLowerCase() === "true",
 } = {}) {
     database ??= openDatabase(process.env.GABBAI_DATABASE_PATH || (preview
@@ -24,10 +26,11 @@ export function createApp(database, {
     const fallbackUserId = preview ? ensureDemoUser(database).id : development ? devUserId : undefined;
     const app = express();
     app.locals.database = database;
+    app.locals.scheduleClock = clock;
     app.locals.mailer = createGmailMailer(preview ? { env: {} } : undefined);
 
     app.use(express.json({ limit: '2mb' }));
-    installAuthentication(app, database, { development, preview, fallbackUserId });
+    installAuthentication(app, database, { development, preview, fallbackUserId, clock: () => app.locals.scheduleClock() });
     installEventRoutes(app, database);
     installAnalyticsRoutes(app, database);
     installMessaging(app, database);
@@ -99,9 +102,10 @@ export function createApp(database, {
     });
 
     app.get("/api/shuls/:id", (req, res) => {
+        res.set('Cache-Control', 'no-store');
         const shul = app.locals.database.getShul(req.params.id);
         if (!shul) return res.status(404).json({ error: "Shul not found" });
-        return res.json(shul);
+        return res.json({ ...shul, scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) });
     });
 
     app.post("/api/shuls/:id/readings/register", (req, res, next) => {
@@ -127,7 +131,7 @@ export function createApp(database, {
             const result = database.registerReading(req.params.id, { dateString, desc, aliyah, guest, emailConfirmation,
                 emailEnabled: app.locals.mailer.enabled && !preview,
                 readerId: guest ? req.sessionUserId ?? undefined : user?.id }, () => {
-                const reading = getShulSchedule(database, req.params.id)
+                const reading = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock() })
                     .find(item => item.dateString === dateString && item.desc === desc);
                 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
                 if (!reading) fail(404, 'Reading not found in this shul’s current schedule.');
@@ -293,7 +297,7 @@ export function createApp(database, {
             if (!Array.isArray(changes) || changes.length === 0 || changes.length > 1000) {
                 return res.status(400).json({ error: "Provide between 1 and 1000 reading lock changes" });
             }
-            const schedule = getShulSchedule(app.locals.database, req.params.id);
+            const schedule = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock(), preview: true });
             const readings = new Map(schedule.map(reading => [JSON.stringify([reading.dateString, reading.desc]), reading]));
             for (const change of changes) {
                 if (!change || typeof change !== 'object' || !('aliyahCount' in change)) continue;
@@ -340,7 +344,7 @@ export function createApp(database, {
             }
             // Validate every change before the repository commits the batch atomically.
             app.locals.database.setReadingLocks(req.params.id, changes);
-            const updated = getShulSchedule(app.locals.database, req.params.id)
+            const updated = getReleasedShulSchedule(database, req.params.id, { now: app.locals.scheduleClock(), preview: true })
                 .filter(reading => affected.has(JSON.stringify([reading.dateString, reading.desc])));
             return res.json(batch ? updated : updated[0]);
         } catch (error) {
@@ -364,23 +368,23 @@ export function createApp(database, {
         if (!target || target.shulId !== viewer.shulId)
             return res.status(404).json({ error: 'User not found.' });
         const { id, firstName, lastName, hebrewName, title, pictureUrl, role } = target;
+        const assignedReadings = getAssignedReadingDetails(database, target, { now: app.locals.scheduleClock(), preview: viewer.role === 'admin' });
         return res.json({ id, firstName, lastName, hebrewName, title, role,
             ...(pictureUrl ? { pictureUrl } : {}),
             shulName: database.getShul(target.shulId).name,
-            assignedReadings: getAssignedReadingDetails(database, target),
-            assignedReadingCount: target.assignedReadings.length });
+            assignedReadings, assignedReadingCount: assignedReadings.length });
     });
 
     app.get('/api/me/guest-readings', (req, res) => {
         res.set('Cache-Control', 'no-store');
         if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to view your guest registrations.' });
-        return res.json(getGuestReadingDetails(database, req.sessionUserId));
+        return res.json(getGuestReadingDetails(database, req.sessionUserId, { now: app.locals.scheduleClock() }));
     });
 
     app.get('/api/me/starred-readings', (req, res) => {
         res.set('Cache-Control', 'no-store');
         if (!req.currentUserId) return res.status(401).json({ error: 'Sign in to view your starred readings.' });
-        return res.json(getStarredReadingDetails(database, req.currentUserId));
+        return res.json(getStarredReadingDetails(database, req.currentUserId, { now: app.locals.scheduleClock() }));
     });
 
     function saveReadingStar(req, res, next) {
@@ -400,7 +404,7 @@ export function createApp(database, {
             let reading;
             if (starred) {
                 if (shulId !== user.shulId) return res.status(403).json({ error: 'Choose a reading from your shul.' });
-                reading = getShulSchedule(database, shulId)
+                reading = getReleasedShulSchedule(database, shulId, { now: app.locals.scheduleClock() })
                     .find(item => item.dateString === dateString && item.desc === desc);
                 if (!reading) return res.status(404).json({ error: 'Reading not found in your shul’s schedule.' });
                 const psukim = reading.psukim[aliyah - 1];
@@ -428,7 +432,7 @@ export function createApp(database, {
         }
         const user = app.locals.database.getUser(userId);
         if (!user) return res.status(404).json({ error: "Current user not found" });
-        return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+        return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
     });
 
     app.patch('/api/me/significant-portions', (req, res, next) => {
@@ -438,7 +442,7 @@ export function createApp(database, {
         try {
             validateKeys(req.body, ['portions'], 'significant parshiyot');
             const user = database.setSignificantPortions(req.currentUserId, req.body.portions);
-            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             return next(error);
@@ -459,7 +463,7 @@ export function createApp(database, {
             if ('title' in req.body && req.body.title !== '' && !userTitles.includes(req.body.title))
                 throw new TypeError('Choose a title from the list.');
             const user = database.updateUser(req.currentUserId, { ...req.body, ...('picture' in req.body ? { picture: decodePicture(req.body.picture) } : {}) });
-            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user) });
+            return res.json({ ...user, assignedReadings: getAssignedReadingDetails(database, user, { now: app.locals.scheduleClock() }) });
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             if (error.message?.includes('UNIQUE constraint failed: users.email'))
@@ -474,6 +478,12 @@ export function createApp(database, {
         });
     });
 
+    app.get('/api/shuls/:id/schedule-years', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!database.getShul(req.params.id)) return res.status(404).json({ error: 'Shul not found.' });
+        return res.json(shulScheduleCalendar(database, req.params.id, app.locals.scheduleClock()));
+    });
+
     app.get("/api/schedule", (req, res) => {
         res.set("Cache-Control", "no-store");
         const year = req.query.year === undefined ? undefined : Number(req.query.year);
@@ -484,7 +494,18 @@ export function createApp(database, {
         if (shulId !== undefined) {
             if (typeof shulId !== "string") return res.status(400).json({ error: "Invalid shul ID" });
             if (!app.locals.database.getShul(shulId)) return res.status(404).json({ error: "Shul not found" });
-            return res.json(getShulSchedule(app.locals.database, shulId, year));
+            if (req.query.preview !== undefined && !['true', 'false'].includes(req.query.preview))
+                return res.status(400).json({ error: 'Invalid schedule preview.' });
+            const privatePreview = req.query.preview === 'true';
+            const viewer = req.currentUserId ? database.getUser(req.currentUserId) : null;
+            if (privatePreview && (!viewer || viewer.role !== 'admin' || viewer.shulId !== shulId))
+                return res.status(403).json({ error: 'Only this shul’s administrators can preview its next schedule.' });
+            try {
+                return res.json(getReleasedShulSchedule(database, shulId, { year, preview: privatePreview, now: app.locals.scheduleClock() }));
+            } catch (error) {
+                if (error.status) return res.status(error.status).json({ error: error.message });
+                throw error;
+            }
         }
         return res.json(getSchedule(year));
     });

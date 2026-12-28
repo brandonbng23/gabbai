@@ -1,5 +1,5 @@
 import { HDate } from '@hebcal/core';
-import { getShulSchedule } from './schedule.mjs';
+import { getReleasedShulSchedule } from './schedule.mjs';
 import { monthBounds, monthlyEngagement } from '../core/monthlyEngagement.mts';
 import { localClock } from './notificationPolicy.mjs';
 
@@ -43,9 +43,11 @@ export function installAnalyticsRoutes(app, database) {
         if (actor.role !== 'admin' || actor.shulId !== req.params.id)
             return res.status(403).json({ error: 'Only this shul’s administrators can view analytics.' });
         try {
-            return res.json(compareEngagementMonths(req.query.first, req.query.second, year => getShulSchedule(database, req.params.id, year)));
+            return res.json(compareEngagementMonths(req.query.first, req.query.second, year =>
+                getReleasedShulSchedule(database, req.params.id, { year, preview: true, now: app.locals.scheduleClock() })));
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            if (error.status) return res.status(error.status).json({ error: error.message });
             next(error);
         }
     });

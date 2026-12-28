@@ -191,3 +191,25 @@ test('reading data contains user profiles and null slots without credentials or 
     assert.equal(readings.getReaderArr()[7], null);
     assert.deepEqual(user.getReadings(), []);
 });
+
+test('rolling years generate real passages without festival-eve duplicates in annual and triennial calendars', () => {
+    for (let year = 5787; year <= 5805; year++) {
+        for (const il of [false, true]) {
+            for (const tri of [false, true]) {
+                const settings = new Settings(year);
+                settings.setIL(il);
+                settings.setTriennial(tri);
+                const readings = new Schedule(settings, year).getScheduleData();
+                assert.ok(readings.length > 45, `year=${year}, il=${il}, tri=${tri}`);
+                for (const reading of readings) {
+                    assert.ok(!reading.desc.startsWith('Erev '), reading.desc);
+                    assert.ok(visibleAliyot(reading) > 0, `${reading.desc}: year=${year}, il=${il}, tri=${tri}`);
+                }
+                if (year === 5789 && !il) {
+                    assert.equal(readings.find(reading => reading.desc === 'Pesach VIII Shabbat').psukim[0], 'Deuteronomy 14:22-14:29');
+                    assert.equal(readings.find(reading => reading.desc === 'Pesach VII').psukim[0], 'Exodus 15:19-15:23');
+                }
+            }
+        }
+    }
+});

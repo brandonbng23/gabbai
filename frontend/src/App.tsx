@@ -93,7 +93,7 @@ function App() {
         if (!shulId || !scheduleSettings || (!isSchedulePage && !isRegistrationPage && !isShulSettingsPage)
             || (withoutShul && (isRegistrationPage || isShulSettingsPage))) return;
         const controller = new AbortController();
-        const path = `/api/schedule?${new URLSearchParams({ shul: shulId })}`;
+        const path = `/api/schedule?${new URLSearchParams({ shul: shulId, ...(isShulSettingsPage ? { preview: 'true' } : {}) })}`;
         async function loadSchedule() {
             setScheduleLoading(true);
             setScheduleError(null);
@@ -165,7 +165,7 @@ function App() {
               : error ? <div className="page-message" role="alert">{error} <a href="/schedule">Back to schedule</a></div>
               : !shul ? <p className="page-message">Your account is not associated with a shul. Contact your shul administrator.</p>
               : isShulSettingsPage ? (
-                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={setShul}
+                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={updated => setShul(previous => ({ ...updated, scheduleCalendar: previous?.scheduleCalendar }))}
                     events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error}
                     onEventsChanged={shulEvents.setEvents} onEventsRetry={shulEvents.retry}
                     onReadingUpdated={(updated) => setSchedule((previous) => previous.map((reading) =>

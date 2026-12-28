@@ -20,7 +20,7 @@ async function setup(t) {
     };
     const cookie = cookieFor(user, 'a'.repeat(64));
     const otherCookie = cookieFor(other, 'b'.repeat(64));
-    const server = createApp(db, { development: false, preview: false }).listen(0, '127.0.0.1');
+    const server = createApp(db, { development: false, preview: false, clock: () => new Date('2027-10-01T12:00:00Z') }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(async () => {
         await new Promise(resolve => server.close(resolve));

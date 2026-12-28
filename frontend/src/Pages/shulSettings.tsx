@@ -208,7 +208,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     const picturePreview = pictureDraft === undefined ? shul.pictureUrl : pictureDraft ?? undefined;
     const [activeForm, setActiveForm] = useState<SettingsSection>('info');
 
-    const [hebYear, setHebYear] = useState(settings.hebYear);
     const [a, setA] = useState<number>(settings.a);
     const [il, setIl] = useState<boolean>(settings.il);
     const [hhRespect, setHhRespect] = useState<boolean>(settings.hhRespect);
@@ -251,7 +250,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     if (pictureDraft !== undefined) contactChangeLog.push(pictureDraft === null ? 'Remove shul picture.' : 'Change shul picture.');
 
     const scheduleChanges = [
-        { label: 'Schedule Hebrew year', value: hebYear, savedValue: settings.hebYear },
         { label: 'Shabbat aliyot', value: a, savedValue: settings.a },
         { label: 'Calendar', value: il ? 'Israel' : 'Diaspora', savedValue: settings.il ? 'Israel' : 'Diaspora' },
         { label: 'High Holiday aliyot', value: hhRespect ? 'Traditional' : 'Shabbat', savedValue: settings.hhRespect ? 'Traditional' : 'Shabbat' },
@@ -320,13 +318,18 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
 
     const allYontifsSelected = yontifAbr.every((abbreviation) => yontifs[abbreviation]);
 
+    const [adjustmentYear, setAdjustmentYear] = useState('all');
+    const scheduleYears = [...new Set(schedule.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
+    const adjustmentSchedule = schedule.filter(reading => adjustmentYear === 'all' || String(reading.hebrewYear) === adjustmentYear);
+    const privateYear = schedule.find(reading => reading.privatePreview);
     const [search, setSearch] = useState<string>("");
     const [readingToReveal, setReadingToReveal] = useState<{ key: string; request: number } | null>(null);
     function revealReading(reading: Pick<ParshaObj, 'dateString' | 'desc'>) {
+        setAdjustmentYear('all');
         setSearch(reading.desc);
         setReadingToReveal(previous => ({ key: readingKey(reading), request: (previous?.request ?? 0) + 1 }));
     }
-    const matchingReadings = schedule.filter(reading => [reading.desc, ...reading.searchTerms].some(term =>
+    const matchingReadings = adjustmentSchedule.filter(reading => [reading.desc, ...reading.searchTerms].some(term =>
         term.toLowerCase().includes(search.trim().toLowerCase())));
     const matchingUsers = searchUsers(sortUsers());
 
@@ -543,8 +546,8 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     function applyNoteToScope(reading: ParshaObj, aliyah: number, note: string, scope: NoteScope): void {
         if (busy || !note.trim()) return;
         const reverting = noteEdits.applications[readingNoteKey(reading, aliyah)]?.scope === scope;
-        setNoteEdits(previous => toggleNoteApplication(previous, schedule, reading, aliyah, note, scope, countDrafts));
-        const target = scope === 'aliyah' ? `all ${aliyahLabels[aliyah - 1]} aliyot in the current schedule` : `all aliyot of ${reading.desc} on ${reading.gregDate}`;
+        setNoteEdits(previous => toggleNoteApplication(previous, adjustmentSchedule, reading, aliyah, note, scope, countDrafts));
+        const target = scope === 'aliyah' ? `all ${aliyahLabels[aliyah - 1]} aliyot in the selected schedule years` : `all aliyot of ${reading.desc} on ${reading.gregDate}`;
         showFeedback('readings', 'info', reverting ? 'Note applies only to this aliyah. Other notes restored; publish changes to save.'
             : `Note applied to ${target}. Publish Changes to save.`);
     }
@@ -599,7 +602,6 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
     }
 
     function applyScheduleValues(values: Settings): void {
-        setHebYear(values.hebYear);
         setA(values.a);
         setIl(values.il);
         setHhRespect(values.hhRespect);
@@ -722,10 +724,9 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         showFeedback('schedule', 'progress', 'Saving schedule settings…');
         try {
             const updated = await updateShulSettings(shul.id, {
-                hebYear, a, il, hhRespect, yRespect, yontifs, specialSeventh, triennial: {tri, triMaftir, tradMaftir, yitro, vaetchanan}
+                a, il, hhRespect, yRespect, yontifs, specialSeventh, triennial: {tri, triMaftir, tradMaftir, yitro, vaetchanan}
 
             });
-            setHebYear(updated.settings.hebYear);
             setA(updated.settings.a);
             setIl(updated.settings.il);
             setHhRespect(updated.settings.hhRespect);
@@ -896,16 +897,24 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
 
                     </div>
                     <div className="shul-admin-view" hidden={view !== 'management'}>
-                    <ShulAnalytics schedule={schedule} loading={scheduleLoading} error={scheduleError}
+                    <ShulAnalytics schedule={schedule.filter(reading => !reading.privatePreview)} loading={scheduleLoading} error={scheduleError}
                         shulId={shul.id} active={view === 'management'} linkAnalytics={linkAnalytics}
-                        users={users} usersLoading={usersLoading} usersError={usersError} year={settings.hebYear} onSelectReading={revealReading} />
+                        users={users} usersLoading={usersLoading} usersError={usersError} year={shul.scheduleCalendar?.currentYear ?? settings.hebYear} onSelectReading={revealReading} />
                     <section className="content-panel" aria-labelledby="adjustments-heading">
                         <div className="settings-section-header">
                             <div><h2 id="adjustments-heading">Reading Adjustments</h2><p>Search for a reading. Then, manage its details, aliyot, and readers.</p></div>
                         </div>
+                        {privateYear && <p className="schedule-release-notice" role="note">Hebrew year {privateYear.hebrewYear} is a private administrator preview. Its saved adjustments remain private until July 1, when congregation viewing and registration open automatically.</p>}
                         <form className="settings-edit-form" onSubmit={publishReadingAdjustments}>
                             <fieldset className="settings-fieldset" disabled={busy || scheduleLoading || Boolean(scheduleError)}>
                                 <legend className="visually-hidden">Reading adjustments</legend>
+                                {scheduleYears.length > 0 && <div className="schedule-year-filter">
+                                    <label htmlFor="adjustment-year">Hebrew year</label>
+                                    <select id="adjustment-year" value={adjustmentYear} onChange={event => { setAdjustmentYear(event.target.value); setReadingToReveal(null); }}>
+                                        <option value="all">All available years</option>
+                                        {scheduleYears.map(year => <option value={year} key={year}>{year}{schedule.some(reading => reading.hebrewYear === year && reading.privatePreview) ? ' · Private preview' : ' · Published'}</option>)}
+                                    </select>
+                                </div>}
                                 <div className="reading-search">
                                     <label htmlFor="reading-search">Search by Parsha or Yontif name</label>
                                     <div className="reading-search-control">
@@ -947,9 +956,9 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                             ))
                                         : 
                                         <>
-                                            <span style={{ color: "#bdbcc3"}}>Readings Upcoming in the Next 30 Days</span>
-                                            {schedule
-                                                .filter((reading) => new Date(reading.dateString) >= new Date() && new Date(reading.dateString) <= new Date(new Date().setDate(new Date().getDate() + 30)))
+                                            <span style={{ color: "#bdbcc3"}}>{adjustmentYear === 'all' ? 'Readings Upcoming in the Next 30 Days' : `Readings for Hebrew Year ${adjustmentYear}`}</span>
+                                            {adjustmentSchedule
+                                                .filter((reading) => adjustmentYear !== 'all' || (new Date(reading.dateString) >= new Date() && new Date(reading.dateString) <= new Date(new Date().setDate(new Date().getDate() + 30))))
                                                 .map((reading) => (
                                                     <SearchResult
                                                         key={`${reading.dateString}:${reading.desc}`}
@@ -993,7 +1002,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                     <div className="shul-admin-view" hidden={view !== 'settings'}>
                     <section className="content-panel" aria-labelledby="schedule-heading">
                         <div className="settings-section-header">
-                            <div><h2 id="schedule-heading">Schedule Settings</h2><p>Set reading preferences to reflect your congregation’s traditions.</p></div>
+                            <div><h2 id="schedule-heading">Schedule Settings</h2><p>Set reading preferences for all available years. Use Reading Adjustments to customize individual readings.</p></div>
                             <RestoreMenu section="Schedule settings" disabled={busy} onRestore={() => { void restoreFirstVersion('schedule'); }} />
                         </div>
                         <form className="settings-edit-form" onSubmit={updateShulSchedule} onChange={() => clearFeedback('schedule')}>

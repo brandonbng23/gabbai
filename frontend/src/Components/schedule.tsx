@@ -33,6 +33,8 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [starredOnly, setStarredOnly] = useState(false);
+    const [selectedYear, setSelectedYear] = useState('all');
+    const scheduleYears = [...new Set(parshiyot.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
 
     useImperativeHandle(ref, () => ({
         revealReading(reading) {
@@ -46,6 +48,7 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
                     setStartDate('');
                     setEndDate('');
                     setStarredOnly(false);
+                    setSelectedYear('all');
                 });
             }
             const card = document.getElementById(id);
@@ -61,6 +64,7 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
     const rangeStart = toDate(startDate || formatDateString(today, 0));
     const rangeEnd = toDate(endDate || formatDateString(today, 1));
     const filteredReadings = parshiyot.filter(reading => {
+        if (selectedYear !== 'all' && String(reading.hebrewYear) !== selectedYear) return false;
         if (starredOnly && !hasStarredAliyah(reading, readingStars.starredReadings, shulId)) return false;
         if (searchTerm && !reading.searchTerms.some(term => term.toLowerCase().includes(searchTerm))) return false;
         if (dateFilter && reading.dateString !== dateFilter) return false;
@@ -74,7 +78,16 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
 
     return (
         <div className="schedule">
+            {scheduleYears.length > 1 && <div className="schedule-year-filter">
+                <label htmlFor="schedule-year">Hebrew year</label>
+                <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
+                    <option value="all">All published years</option>
+                    {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
+                </select>
+            </div>}
             <Filter
+                yearFilterActive={selectedYear !== 'all'}
+                onClearYear={() => setSelectedYear('all')}
                 nameFilter={nameFilter}
                 setNameFilter={setNameFilter}
                 dateFilter={dateFilter}

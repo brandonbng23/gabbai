@@ -3,13 +3,16 @@ import { hashPassword, verifyPassword } from './passwords.mjs';
 import { validateKeys } from './database/settings.mjs';
 import { userTitles } from '../interfaces/titles.mts';
 import { HDate } from '@hebcal/core';
+import { publishedAssignments, shulScheduleCalendar } from './scheduleRelease.mjs';
 import { decodePicture } from './pictures.mjs';
 
 const cookieName = 'gabbai_session';
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash('sha256').update(value).digest('hex');
 
-export function installAuthentication(app, database, { development, preview, fallbackUserId }) {
+export function installAuthentication(app, database, { development, preview, fallbackUserId, clock = () => new Date() }) {
+    const sessionUser = user => !user?.shulId ? user : { ...user,
+        assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day) };
     if (process.env.GABBAI_TRUST_PROXY?.trim().toLowerCase() === 'true') app.set('trust proxy', 1);
     if (development) {
         // Loopback binding alone does not prevent a hostile hostname from
@@ -87,7 +90,7 @@ export function installAuthentication(app, database, { development, preview, fal
             database.createSession(user.id, digest(token), Date.now() + sessionAge);
             revokePrevious(req);
             setCookie(res, token);
-            return res.json(user);
+            return res.json(sessionUser(user));
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -116,7 +119,7 @@ export function installAuthentication(app, database, { development, preview, fal
                 : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
             revokePrevious(req);
             setCookie(res, token);
-            return res.status(201).json(user);
+            return res.status(201).json(sessionUser(user));
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -159,7 +162,7 @@ export function installAuthentication(app, database, { development, preview, fal
         if (limited(req, res, 'join-shul', 10)) return;
         try {
             validateKeys(req.body, ['shulCode'], 'shul membership');
-            return res.json(database.joinShul(req.sessionUserId, req.body.shulCode));
+            return res.json(sessionUser(database.joinShul(req.sessionUserId, req.body.shulCode)));
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -194,7 +197,7 @@ export function installAuthentication(app, database, { development, preview, fal
             database.createSession(credentials.userId, digest(token), Date.now() + sessionAge, credentials.passwordHash);
             revokePrevious(req);
             setCookie(res, token);
-            return res.json(database.getUser(credentials.userId));
+            return res.json(sessionUser(database.getUser(credentials.userId)));
         } catch (error) { return failure(error, res, next); }
     });
 

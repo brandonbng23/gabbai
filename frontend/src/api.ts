@@ -181,6 +181,12 @@ export interface ShulSummary {
 }
 
 export interface Shul extends ShulSummary, DonationDisplaySettings {
+    scheduleCalendar?: {
+        timezone: string;
+        day: string;
+        currentYear: number;
+        years: Array<{ year: number; previewDate: string; congregationDate: string; status: 'published' | 'preview' | 'upcoming' }>;
+    };
     code: string;
     pictureUrl?: string;
     websiteUrl: string;
