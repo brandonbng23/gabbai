@@ -188,8 +188,8 @@ test('join and signup requests queue email through the API when email is availab
 
 test('private shuls choose what guests can do without revealing readers, contact details, or the join code', async t => {
     const { db, shul, admin, member, outsider } = community(t);
-    db.updateShul(shul.id, { phone: '555-0100', email: 'office@example.com', websiteUrl: 'https://hidden.example.com' });
-    db.createShulEvent(shul.id, admin.id, { name: 'Kiddush', date: '2030-01-05', time: '12:00', location: '1 Secret Street', registrationLink: '', details: '' });
+    db.updateShul(shul.id, { phone: '555-0100', email: 'office@example.com', websiteUrl: 'https://hidden.example.com', donationUrl: 'https://give.example.com/' });
+    const event = db.createShulEvent(shul.id, admin.id, { name: 'Kiddush', date: '2030-01-05', time: '12:00', location: '1 Secret Street', registrationLink: 'https://rsvp.example.com/', details: '' });
     const server = createApp(db, { development: false, preview: false }).listen(0, '127.0.0.1');
     t.after(() => server.close()); await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
@@ -227,6 +227,12 @@ test('private shuls choose what guests can do without revealing readers, contact
     assert.equal((await json(base)).address, '');
     await setPrivacy({ isPrivate: false, guestContactVisible: true });
 
+    const follow = (path, cookie) => fetch(origin + base + path, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
+    const links = ['/donate', `/events/${event.id}/register`];
+    assert.equal((await json(base)).donationUrl, 'https://give.example.com/');
+    assert.equal((await json(`${base}/events`)).length, 1);
+    for (const link of links) assert.equal((await follow(link)).status, 302, 'Public shuls share links with guests');
+
     const closed = await (await setPrivacy({ isPrivate: true })).json();
     assert.equal(closed.guestAccess, 'none'); assert.equal(closed.guestContactVisible, false, 'Going private hides contact details');
     assert.equal((await call(base)).status, 403);
@@ -238,8 +244,9 @@ test('private shuls choose what guests can do without revealing readers, contact
     for (const cookie of [undefined, cookies.outsider]) {
         const profile = await json(base, { cookie });
         assert.equal(profile.viewerAccess, 'view'); assert.equal(profile.contactHidden, true);
-        for (const field of ['address', 'phone', 'email', 'websiteUrl', 'code']) assert.equal(profile[field], '', field);
-        assert.equal((await json(`${base}/events`, { cookie }))[0].location, '');
+        for (const field of ['address', 'phone', 'email', 'websiteUrl', 'donationUrl', 'code']) assert.equal(profile[field], '', field);
+        assert.deepEqual(await json(`${base}/events`, { cookie }), []);
+        for (const link of links) assert.equal((await follow(link, cookie)).status, 403);
         const text = await (await call(schedule, { cookie })).text();
         for (const secret of [member.id, member.email]) assert.equal(text.includes(secret), false);
         const [taken, open] = find(JSON.parse(text)).readers;
@@ -249,10 +256,13 @@ test('private shuls choose what guests can do without revealing readers, contact
     }
     assert.equal((await json(base, { cookie: cookies.member })).address, 'Brooklyn');
     assert.equal((await json(`${base}/events`, { cookie: cookies.member }))[0].location, '1 Secret Street');
+    assert.equal((await json(base, { cookie: cookies.member })).donationUrl, 'https://give.example.com/');
+    for (const link of links) assert.equal((await follow(link, cookies.member)).status, 302);
 
     await setPrivacy({ isPrivate: true, guestAccess: 'register', guestContactVisible: true });
     const shown = await json(base);
     assert.equal(shown.address, 'Brooklyn'); assert.equal(shown.code, '', 'The join code always stays hidden');
+    assert.equal(shown.donationUrl, ''); assert.deepEqual(await json(`${base}/events`), [], 'Sharing contact details does not share events or donations');
     assert.equal((await call(`${base}/readings/register`, guest(2, 'visit@example.com'))).status, 201);
     assert.equal((await call(`${base}/readings/register`, guest(1, 'visit@example.com'))).status, 409);
     const visitor = db.getUserByEmail('visit@example.com');

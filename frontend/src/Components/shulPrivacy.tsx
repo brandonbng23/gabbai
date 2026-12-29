@@ -5,7 +5,7 @@ import type { GuestAccess, JoinRequest, Shul, ShulUser } from '../api.ts';
 
 const guestAccessOptions: { value: GuestAccess; label: string; description: string }[] = [
     { value: 'none', label: 'No guests', description: 'Only approved members can see your shul.' },
-    { value: 'view', label: 'View only', description: 'Guests can see your shul page, events, and schedule.' },
+    { value: 'view', label: 'View only', description: 'Guests can see your shul page and schedule, but not events or donations.' },
     { value: 'register', label: 'View and register', description: 'Guests can also register for open aliyot.' },
 ];
 const guestAccessLabel = (value: GuestAccess) => guestAccessOptions.find(option => option.value === value)?.label;
@@ -77,7 +77,9 @@ export function ShulPrivacy({ shul, onSaved, children }: { shul: Shul; onSaved: 
                         <span>Show address and contact details to guests</span>
                     </button>
                     <p id="shul-contact-description" className="shul-privacy-description">{contactVisible
-                        ? 'Anyone who can view your shul can see its address, phone, email, website, and event locations.'
+                        ? isPrivate ? 'Guests can see your shul’s address when they register for an aliyah. Your shul page still keeps its information to members.'
+                        : 'Anyone who can view your shul can see its address, phone, email, website, and event locations.'
+                        : isPrivate ? 'Only members can see your shul’s address, phone, email, and website.'
                         : 'Only members can see your shul’s address, phone, email, website, and event locations. Guests can still read event names and details, so leave addresses out of those.'}</p>
                 </>}
                 <div className="settings-form-footer">

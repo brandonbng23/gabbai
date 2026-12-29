@@ -164,7 +164,7 @@ export interface Shul extends ShulSummary, DonationDisplaySettings {
     isPrivate: boolean;
     guestAccess: GuestAccess;
     guestContactVisible: boolean;
-    // Only sent to people who are not members.
+    // Only sent to people who are not members. viewerAccess is only set for private shuls, which hide events and donations from guests.
     viewerAccess?: 'view' | 'register';
     contactHidden?: boolean;
     pictureUrl?: string;

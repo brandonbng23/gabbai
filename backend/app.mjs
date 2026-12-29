@@ -4,7 +4,7 @@ import { installMessaging } from './messages.mjs';
 import { createGmailMailer } from './gmail.mjs';
 import { installEventRoutes } from './events.mjs';
 import { installAnalyticsRoutes } from './analytics.mjs';
-import { eventsForViewer, scheduleForViewer, shulAccess, shulForViewer } from './shulAccess.mjs';
+import { eventsForViewer, scheduleForViewer, shulAccess, shulForViewer, showsEventsAndDonations } from './shulAccess.mjs';
 import { createNotificationService, installNotificationRoutes } from './notifications.mjs';
 import { fileURLToPath } from "node:url";
 import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getReleasedShulSchedule } from "./schedule.mjs";
@@ -47,6 +47,9 @@ export function createApp(database, {
     installEventRoutes(app, database, (req, events) => {
         const shul = database.getShul(req.params.id);
         return eventsForViewer(events, shul, shulAccess(database, shul, req.currentUserId));
+    }, req => {
+        const shul = database.getShul(req.params.id);
+        return !shul || showsEventsAndDonations(shul, shulAccess(database, shul, req.currentUserId));
     });
     installAnalyticsRoutes(app, database);
     installMessaging(app, database);

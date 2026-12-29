@@ -95,7 +95,7 @@ function App() {
     const isBrowsePage = authPath === '/browse';
     const isGuestReadingsPage = authPath === '/guest-readings';
     const needsSchedule = isLaunchPage || isSchedulePage;
-    const shulEvents = useShulEvents(isLaunchPage || isShulPage || isShulSettingsPage ? shul?.id : undefined);
+    const shulEvents = useShulEvents((isLaunchPage || isShulPage || isShulSettingsPage) && !shul?.viewerAccess ? shul?.id : undefined);
     useEffect(() => {
         if (isDefaultPage && (window.location.hash.startsWith('#reading-') || window.location.hash === '#full-schedule'))
             window.location.replace(`/schedule${window.location.search}${window.location.hash}`);
@@ -208,7 +208,7 @@ function App() {
     return (
         <div className={`app-shell${isFullscreenPage ? ' app-shell-no-sidebar' : ''}`} data-sidebar-collapsed={sidebarCollapsed}>
             <div className="app-layout" key={shulSelectionVersion}>
-              <Navbar user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)}></Navbar>
+              <Navbar user={user} loading={loading} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)}></Navbar>
               {!isFullscreenPage && <Aside user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
             <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isGuestReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
@@ -244,7 +244,7 @@ function App() {
                     onReadingUpdated={(updated) => { if (contextVersion.current === shulSelectionVersion) setSchedule((previous) => previous.map((reading) =>
                         reading.dateString === updated.dateString && reading.desc === updated.desc ? updated : reading)); }} />
                 : <p className="page-message" role="alert">Only shul administrators can access these settings.</p>
-              ) : isShulPage ? <MyShul shul={shul} events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error} /> : isLaunchPage ? <LaunchPage
+              ) : isShulPage ? <MyShul shul={shul} user={user} onConnected={changeShul} events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error} /> : isLaunchPage ? <LaunchPage
                   shulName={shul.name} shulPictureUrl={shul.pictureUrl}
                   signedIn={Boolean(user)}
                   firstName={user?.firstName} shulId={shulId} donationUrl={shul.donationUrl} donationSettings={shul} readings={schedule}
