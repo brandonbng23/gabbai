@@ -4,6 +4,20 @@ function Block({ width = '100%', className = '' }: { width?: string; className?:
     return <span className={`skeleton-block ${className}`} style={{ width }} />;
 }
 
+/** Stands in for the sidebar links until we know whether someone is signed in. */
+export function SidebarSkeleton({ count }: { count: number }) {
+    return <>{Array.from({ length: count }, (_, index) => <div className="sidebar-item mx-2" key={index} aria-hidden="true">
+        <div className="sidebar-link sidebar-link-skeleton">
+            <Block width="31px" className="sidebar-icon" />
+            <span className="sidebar-text"><Block width={index % 2 ? '60%' : '80%'} /></span>
+        </div>
+    </div>)}</>;
+}
+
+export function AccountSkeleton() {
+    return <span className="navbar-account-skeleton" role="status" aria-label="Loading your account"><Block width="32px" /></span>;
+}
+
 function Details({ count = 6, editable = false, className = '' }: { count?: number; editable?: boolean; className?: string }) {
     return <div className={`skeleton-details${count === 1 ? ' skeleton-details-single' : ''} ${className}`}>
         {Array.from({ length: count }, (_, index) => <div className="skeleton-field" key={index}>

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../accessibility.ts';
 import { useEffect, useRef, useState } from 'react';
 
 const settingsSections = [
@@ -113,7 +114,7 @@ export default function ShulSettingsNavigation({ view }: { view: 'management' | 
                     if (!heading) return;
                     clickedSection.current = section.id;
                     setActiveSection(section.id);
-                    heading.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+                    heading.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' });
                     heading.tabIndex = -1;
                     heading.focus({ preventScroll: true });
                 }}>{section.label}</a>)}

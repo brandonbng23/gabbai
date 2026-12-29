@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { readGuestMemory, readingKey, updateGuestMemory } from '../guestMemory.ts';
 import { useGuestMemory } from '../useGuestMemory.ts';
 import { readingScheduleHref } from '../readingAnchor.ts';
-import { LocalMemorySettings } from '../Components/localMemorySettings.tsx';
 import { localToday } from '../scheduleHighlights.ts';
 
 const labels = ['Rishon', 'Sheni', 'Shlishi', "Revi’i", 'Chamishi', 'Shishi', "Shvi’i", 'Maftir', 'Haftarah'];
@@ -68,8 +67,7 @@ export default function GuestReadingsPage({ userId }: { userId?: string }) {
                     </div>
                 </article>)}</div> : <div className="user-readings-empty"><p>{query ? 'No saved readings match your search.' : 'No saved readings here yet.'}</p><a href="/browse">Find a Shul</a></div>}
             </section>
-            {userId ? <a className="guest-memory-readings-link" href="/userSettings#local-memory">Local Memory Settings</a>
-                : <LocalMemorySettings onCleared={() => { setView('all'); setQuery(''); setNotice(''); }} />}
+            <a className="guest-memory-readings-link" href={userId ? '/userSettings#local-memory' : '/guest-preferences#local-memory'}>Local Memory Settings</a>
         </div>
     </main>;
 }

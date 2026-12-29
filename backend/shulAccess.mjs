@@ -5,16 +5,22 @@ export function shulAccess(database, shul, userId) {
     return shul.isPrivate ? shul.guestAccess : 'register';
 }
 
+// Private shuls keep their events and donation links to members.
+export function showsEventsAndDonations(shul, access) {
+    return access === 'member' || !shul.isPrivate;
+}
+
 // The website is included because it usually repeats the address and phone number.
 export function shulForViewer(shul, access) {
     if (access === 'member') return shul;
     return { ...shul,
         ...(shul.guestContactVisible ? {} : { address: '', phone: '', email: '', websiteUrl: '', contactHidden: true }),
         // The code is what lets someone ask to join, so visiting a private shul must not reveal it.
-        ...(shul.isPrivate ? { code: '', viewerAccess: access } : {}) };
+        ...(shul.isPrivate ? { code: '', donationUrl: '', viewerAccess: access } : {}) };
 }
 
 export function eventsForViewer(events, shul, access) {
+    if (!showsEventsAndDonations(shul, access)) return [];
     return access === 'member' || shul.guestContactVisible ? events : events.map(event => ({ ...event, location: '' }));
 }
 

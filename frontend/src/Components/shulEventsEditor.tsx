@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../accessibility.ts';
 import { LoadingSkeleton } from './loadingSkeleton.tsx';
 import type { LinkAnalyticsState } from '../shulLinkAnalytics.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -40,7 +41,7 @@ export function ShulEventsEditor({ shulId, events, loading, error, onRetry, onCh
     function reset() { setDraft({ ...blank }); setSavedDraft({ ...blank }); setEditing(null); }
     function showEditor() {
         requestAnimationFrame(() => {
-            form.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+            form.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
             form.current?.querySelector<HTMLInputElement>('#event-name')?.focus({ preventScroll: true });
         });
     }

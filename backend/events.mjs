@@ -1,8 +1,11 @@
-export function installEventRoutes(app, database, visibleEvents = (_req, events) => events) {
+export function installEventRoutes(app, database, visibleEvents = (_req, events) => events, canFollowLinks = () => true) {
     const countClick = req => req.method === 'GET' && !`${req.get('purpose') ?? ''} ${req.get('sec-purpose') ?? ''}`.toLowerCase().includes('prefetch');
     function followLink(req, res, next, getDestination) {
         res.set('Cache-Control', 'no-store');
-        try { return res.redirect(302, getDestination(countClick(req))); }
+        try {
+            if (!canFollowLinks(req)) return res.status(403).json({ error: 'This link is only available to members of this shul.' });
+            return res.redirect(302, getDestination(countClick(req)));
+        }
         catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); next(error); }
     }
     app.get('/api/shuls/:id/events/:eventId/register', (req, res, next) => followLink(req, res, next,

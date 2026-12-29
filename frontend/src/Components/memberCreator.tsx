@@ -77,7 +77,7 @@ export function MemberCreator({ shulId, disabled, onBusyChange, onCreated }: {
                 </div>
                 <div className="member-login-options"><span id="create-member-password-hint">Use 12–128 characters.</span>
                     <label><input type="checkbox" checked={showPassword} onChange={event => setShowPassword(event.target.checked)} />Show Password</label></div>
-                <p className="member-login-note">Share the email and initial password directly with the member. They can change their password in My Preferences. This creates the account immediately; other pending user changes still need publishing.</p>
+                <p className="member-login-note">Share the email and initial password directly with the member. They can change their password in Preferences. This creates the account immediately; other pending user changes still need publishing.</p>
                 <button type="submit" className="submit-btn">{creating ? 'Creating Member…' : 'Create Member & Login'}</button>
             </fieldset>
         </form>}

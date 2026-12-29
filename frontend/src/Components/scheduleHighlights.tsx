@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../accessibility.ts';
 import type { DonationDisplaySettings } from '../../../interfaces/donation.mts';
 import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,7 +21,7 @@ function HighlightRow({ items, prompt, label }: { items: ReactNode[]; prompt?: R
         const element = track.current;
         if (!element) return;
         element.scrollBy({ left: direction * (element.clientWidth + 12) / 3,
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+            behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     }
     return <div className="highlight-row">
         {itemCount > 3 && <div className="highlight-scroll-controls">
@@ -57,7 +58,7 @@ export function ScheduleHighlights({ readings, saved, events, eventsLoading, eve
     }
     const prompt = signedIn ? <li key="add-parsha"><a className="highlight-parsha-card highlight-prompt" href="/userSettings#significant-parshiyot-heading">
         <strong className="highlight-card-name">{highlights.length ? 'Add significant parshiyot' : 'Which parshiyot are special to you?'}</strong>
-        <span>Add your b’nai mitzvah parsha or a meaningful date in My Preferences.</span>
+        <span>Add your b’nai mitzvah parsha or a meaningful date in Preferences.</span>
         <span className="highlight-occasion">Add a parsha →</span>
     </a></li> : undefined;
     const firstRow = highlights.slice(0, firstRowCount).map(card);

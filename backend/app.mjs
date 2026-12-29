@@ -4,7 +4,7 @@ import { installMessaging } from './messages.mjs';
 import { createGmailMailer } from './gmail.mjs';
 import { installEventRoutes } from './events.mjs';
 import { installAnalyticsRoutes } from './analytics.mjs';
-import { eventsForViewer, scheduleForViewer, shulAccess, shulForViewer } from './shulAccess.mjs';
+import { eventsForViewer, scheduleForViewer, shulAccess, shulForViewer, showsEventsAndDonations } from './shulAccess.mjs';
 import { createNotificationService, installNotificationRoutes } from './notifications.mjs';
 import { fileURLToPath } from "node:url";
 import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getReleasedShulSchedule } from "./schedule.mjs";
@@ -47,6 +47,9 @@ export function createApp(database, {
     installEventRoutes(app, database, (req, events) => {
         const shul = database.getShul(req.params.id);
         return eventsForViewer(events, shul, shulAccess(database, shul, req.currentUserId));
+    }, req => {
+        const shul = database.getShul(req.params.id);
+        return !shul || showsEventsAndDonations(shul, shulAccess(database, shul, req.currentUserId));
     });
     installAnalyticsRoutes(app, database);
     installMessaging(app, database);
@@ -236,7 +239,7 @@ export function createApp(database, {
             return res.status(403).json({ error: 'Only this shul’s administrators can edit its users.' });
         const target = database.getUser(req.params.userId, req.params.id);
         if (!target || target.shulId !== req.params.id) return res.status(404).json({ error: 'User not found.' });
-        if (target.role === 'admin') return res.status(403).json({ error: 'Administrators edit their own profile in My Preferences.' });
+        if (target.role === 'admin') return res.status(403).json({ error: 'Administrators edit their own profile in Preferences.' });
         const { title, firstName, lastName, hebrewName, email, phone } = target;
         return res.json({ title, firstName, lastName, hebrewName, email, phone });
     });
@@ -598,7 +601,7 @@ export function createApp(database, {
     }));
 
     // The registration URL renders a page in the React app, including on refresh.
-    app.get(["/browse", "/browse/", "/guest-readings", "/guest-readings/", "/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shuls", "/shuls/", "/shulManagement", "/shulManagement/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
+    app.get(["/browse", "/browse/", "/guest-readings", "/guest-readings/", "/guest-preferences", "/guest-preferences/", "/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shuls", "/shuls/", "/shulManagement", "/shulManagement/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
         res.sendFile(fileURLToPath(new URL("../frontend/dist/index.html", import.meta.url)), {
             headers: { 'Cache-Control': 'no-store' },
         });

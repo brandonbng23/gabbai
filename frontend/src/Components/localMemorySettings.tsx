@@ -3,8 +3,8 @@ import { clearGuestMemory, forgetShul, setRememberDetails, updateGuestMemory } f
 import { useGuestMemory } from '../useGuestMemory.ts';
 import { scheduleHref } from '../readingAnchor.ts';
 
-// Account holders manage this in My Preferences. Guests have no preferences page, so theirs sits below their readings.
-export function LocalMemorySettings({ userId, onCleared }: { userId?: string; onCleared?: () => void }) {
+// Shown in My Preferences for account holders and guests alike.
+export function LocalMemorySettings({ userId }: { userId?: string }) {
     const memory = useGuestMemory(userId);
     const [memoryNotice, setMemoryNotice] = useState('');
     const panel = useRef<HTMLElement>(null);
@@ -56,10 +56,9 @@ export function LocalMemorySettings({ userId, onCleared }: { userId?: string; on
         <button type="button" className="guest-memory-forget" onClick={() => {
             if (!window.confirm('Clear this local memory, including saved reading confirmations, stars, details, recent shuls, and preferences? This does not cancel registrations or remove account stars.')) return;
             const cleared = clearGuestMemory(undefined, userId);
-            if (cleared) onCleared?.();
             setMemoryNotice(cleared ? 'Local memory cleared on this browser.' : 'This browser could not clear local memory.');
         }}>{userId ? 'Clear Account Memory on This Browser' : 'Clear Guest Memory'}</button>
-        {userId && <a href="/guest-readings">Readings on This Browser</a>}
+        <a href="/guest-readings">{userId ? 'Readings on This Browser' : 'My Readings'}</a>
         <a href="/browse">Browse Shuls</a>
     </section>;
 }

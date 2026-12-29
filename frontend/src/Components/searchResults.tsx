@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../accessibility.ts';
 import { TrashIcon } from './trashIcon.tsx';
 import { readingNoteKey, reorderManualOccasions } from '../readingAdjustments.ts';
 import type { NoteApplication, NoteScope } from '../readingAdjustments.ts';
@@ -219,7 +220,7 @@ export function SearchResult({ reading, savedOccasions, disabled, users, onLockC
             if (!revealRequest) return;
             setExpanded(true);
             const frame = requestAnimationFrame(() => {
-                result.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+                result.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' });
                 result.current?.focus({ preventScroll: true });
             });
             return () => cancelAnimationFrame(frame);

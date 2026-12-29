@@ -107,7 +107,7 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
                 setStarredOnly={setStarredOnly}
                 showPast={showPast}
                 setShowPast={value => { setShowPast(value); setSelectedYear('all'); }}
-                showStarredFilter={Boolean(currentUserId)}
+                showStarredFilter={Boolean(readingStars.onReadingStarred)}
                 starredFilterDisabled={!readingStars.starredReadings}
             />
             <p className="schedule-result-count" role="status" aria-live="polite" aria-atomic="true">

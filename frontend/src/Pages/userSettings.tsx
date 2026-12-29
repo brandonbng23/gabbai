@@ -1,3 +1,4 @@
+import { AccessibilitySettings } from '../Components/accessibilitySettings.tsx';
 import { AccountSecurity } from '../Components/accountSecurity.tsx';
 import { LocalMemorySettings } from '../Components/localMemorySettings.tsx';
 import { SignificantPortions } from '../Components/significantPortions.tsx';
@@ -93,7 +94,7 @@ export function UserSettings({ user, shul, onSaved, onReadingCancelled }: {
             <header className="account-page-header">
                 <div>
                     <span className="section-eyebrow">PROFILE MANAGEMENT</span>
-                    <h1>My Preferences</h1>
+                    <h1>Preferences</h1>
                     <p>Manage your profile and personal preferences.</p>
                 </div>
             </header>
@@ -191,6 +192,7 @@ export function UserSettings({ user, shul, onSaved, onReadingCancelled }: {
                         </form>
                     </section>
                     <SignificantPortions user={user} israel={shul?.settings.il ?? false} onSaved={onSaved} />
+                    <AccessibilitySettings />
                     <AccountSecurity />
                     <LocalMemorySettings userId={user.id} />
                 </div>

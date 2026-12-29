@@ -1,4 +1,5 @@
 import { TrashIcon } from './trashIcon.tsx';
+import { SefariaLinks } from './sefariaLinks.tsx';
 import React, { useState } from "react";
 import InfoIcon from "./infoTip.tsx";
 import AssignedReader from "./assignedReader.tsx";
@@ -129,7 +130,7 @@ function Aliyah(props: Aliyah & ReadingActions & { shulId?: string; dateString: 
                     )}
                 </div>
                 <div className={`aliyah-verse-count${suffix}`}>{`${props.verseCount} verses`}</div>
-                <div className={`aliyah-verse-range${suffix}`}>{props.psukim}</div>
+                <div className={`aliyah-verse-range${suffix}`}><SefariaLinks psukim={props.psukim} /></div>
                 {props.note && <div className="aliyah-note" title={`From your shul: ${props.note}`}><strong>From your shul: </strong>{props.note}</div>}
             </div>
             {cancelError && <p className="schedule-cancel-error" role="alert">{cancelError}</p>}
