@@ -14,7 +14,7 @@ function Aside({ user, selectedShulId, collapsed, onToggle }: {
     const shulId = selectedShulId ?? user?.shulId ?? new URLSearchParams(window.location.search).get('shul') ?? undefined;
 
     const items = [
-        {text: withoutShul ? "Find a Shul" : "Launchpad",
+        {text: "Launchpad",
          icon: <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" aria-hidden="true">
             {/* Font Awesome Free v7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc. */}
             <path d="M192 384L88.5 384C63.6 384 48.3 356.9 61.1 335.5L114 247.3C122.7 232.8 138.3 224 155.2 224L250.2 224C326.3 95.1 439.8 88.6 515.7 99.7C528.5 101.6 538.5 111.6 540.3 124.3C551.4 200.2 544.9 313.7 416 389.8L416 484.8C416 501.7 407.2 517.3 392.7 526L304.5 578.9C283.2 591.7 256 576.3 256 551.5L256 448C256 412.7 227.3 384 192 384L191.9 384zM464 224C464 197.5 442.5 176 416 176C389.5 176 368 197.5 368 224C368 250.5 389.5 272 416 272C442.5 272 464 250.5 464 224z" />
@@ -51,9 +51,12 @@ function Aside({ user, selectedShulId, collapsed, onToggle }: {
          active: window.location.pathname.replace(/\/$/, '') === '/messages',
         }
     ]
-    if (!user) items.push({ text: 'Find a Shul', link: '/browse',
+    if (!user?.shulId) items.push({ text: user ? 'Browse Shuls' : 'Find a Shul', link: '/browse',
         active: window.location.pathname.replace(/\/$/, '') === '/browse',
-        icon: <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></svg> });
+        icon: <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" aria-hidden="true">
+            {/* Font Awesome Free v7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc. */}
+            <path d="M480 272C480 317.9 465.1 360.3 440 394.7L566.6 521.4C579.1 533.9 579.1 554.2 566.6 566.7C554.1 579.2 533.8 579.2 521.3 566.7L394.7 440C360.3 465.1 317.9 480 272 480C157.1 480 64 386.9 64 272C64 157.1 157.1 64 272 64C386.9 64 480 157.1 480 272zM272 416C351.5 416 416 351.5 416 272C416 192.5 351.5 128 272 128C192.5 128 128 192.5 128 272C128 351.5 192.5 416 272 416z" />
+        </svg> });
 
     return (
             <aside className="sidebar" id="app-sidebar" aria-label="Main navigation">

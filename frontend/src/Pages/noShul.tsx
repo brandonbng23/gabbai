@@ -98,7 +98,7 @@ export function NoShul({ user }: { user: User }) {
                     <p>Register your congregation and become its first administrator. Review your shul details before confirming.</p>
                     {!user.frozen && <a className="no-shul-primary-link" href="/signup?shul=new&account=existing">Register Your Shul</a>}
                     <div className="no-shul-account-access">
-                        <h3>Your account is still yours</h3>
+                        <h3>Take Control of Your Account</h3>
                         <p>Manage your profile, personal preferences, and sign-in security. Your saved readings and messages remain available while the shuls that own them still exist.</p>
                         <div className="no-shul-account-links"><a href="/userSettings">My Preferences</a><a href="/userReadings">My Readings</a><a href="/messages">My Messages</a></div>
                         <p>Joining a shul enables its schedule and member actions. Shul administration requires an administrator role.</p>
