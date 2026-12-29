@@ -89,7 +89,8 @@ function decodeShul(row) {
     return { id: row.id, code: row.join_code, name: row.name, websiteUrl: row.website_url, donationUrl: row.donation_url, donationButtonText: row.donation_button_text,
         donationHeadline: row.donation_headline, donationMessage: row.donation_message,
         donationHighlightEnabled: Boolean(row.donation_highlight_enabled), donationBannerEnabled: Boolean(row.donation_banner_enabled),
-        email: row.email, phone: row.phone, address: row.address,
+        email: row.email, phone: row.phone, address: row.address, isPrivate: Boolean(row.is_private),
+        guestAccess: row.guest_access, guestContactVisible: Boolean(row.guest_contact_visible),
         torahServiceDay: row.torah_service_day, torahServiceTime: row.torah_service_time,
         ...(row.picture_version ? { pictureUrl: pictureUrl('shuls', row.id, row.picture_version) } : {}),
         settings: JSON.parse(row.settings_json), createdAt: row.created_at, updatedAt: row.updated_at };
@@ -129,7 +130,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = OFF');
         transaction(() => {
             const version = db.prepare('SELECT max(version) AS version FROM schema_migrations').get().version ?? 0;
-            if (version > 36) throw new Error('Database schema is newer than this application');
+            if (version > 39) throw new Error('Database schema is newer than this application');
             if (version < 1) {
                 db.exec(readFileSync(new URL('./migrations/001_profiles.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(1);
@@ -291,6 +292,25 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 db.exec(readFileSync(new URL('./migrations/036_schedule_publication_dates.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(36);
             }
+            if (version < 37) {
+                db.exec(readFileSync(new URL('./migrations/037_multiple_shul_memberships.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(37);
+            }
+            if (version < 38) {
+                if (!db.prepare('PRAGMA table_info(shuls)').all().some(column => column.name === 'is_private'))
+                    db.exec('ALTER TABLE shuls ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0 CHECK (is_private IN (0, 1))');
+                db.exec(readFileSync(new URL('./migrations/038_private_shuls.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(38);
+            }
+            if (version < 39) {
+                const columns = db.prepare('PRAGMA table_info(shuls)').all().map(column => column.name);
+                if (!columns.includes('guest_access'))
+                    db.exec("ALTER TABLE shuls ADD COLUMN guest_access TEXT NOT NULL DEFAULT 'none' CHECK (guest_access IN ('none', 'view', 'register'))");
+                if (!columns.includes('guest_contact_visible'))
+                    db.exec('ALTER TABLE shuls ADD COLUMN guest_contact_visible INTEGER NOT NULL DEFAULT 1 CHECK (guest_contact_visible IN (0, 1))');
+                db.exec(readFileSync(new URL('./migrations/039_guest_access.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(39);
+            }
         });
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = ON');
     } catch (error) {
@@ -306,7 +326,40 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 ORDER BY reading_date, reading_name, aliyah)) AS assigned_readings_json
         FROM users u JOIN user_settings p ON p.user_id = u.id LEFT JOIN user_pictures pic ON pic.user_id = u.id`;
     const getShul = id => decodeShul(db.prepare(`${shulQuery} WHERE s.id = ?`).get(id));
-    const getUser = id => decodeUser(db.prepare(`${userQuery} WHERE u.id = ?`).get(id));
+    const memberQuery = `SELECT u.id, u.first_name, u.last_name, u.hebrew_name, u.email, u.phone, u.title,
+        u.created_at, u.updated_at, m.shul_id, m.role, m.frozen, p.settings_json, pic.version AS picture_version,
+        (SELECT json_group_array(json_object('dateString', reading_date, 'desc', reading_name, 'aliyah', aliyah))
+            FROM (SELECT reading_date, reading_name, aliyah FROM reading_readers
+                WHERE user_id = u.id AND shul_id = m.shul_id
+                ORDER BY reading_date, reading_name, aliyah)) AS assigned_readings_json
+        FROM users u JOIN shul_memberships m ON m.user_id = u.id
+        JOIN user_settings p ON p.user_id = u.id LEFT JOIN user_pictures pic ON pic.user_id = u.id`;
+    const listMemberships = userId => db.prepare(`SELECT m.shul_id AS shulId, s.name AS shulName, m.role, m.frozen,
+        c.code, pic.version AS picture_version FROM shul_memberships m JOIN shuls s ON s.id = m.shul_id
+        JOIN shul_codes c ON c.shul_id = s.id LEFT JOIN shul_pictures pic ON pic.shul_id = s.id
+        WHERE m.user_id = ? ORDER BY s.name, s.id`).all(userId).map(({ picture_version, ...row }) => ({ ...row,
+            frozen: Boolean(row.frozen), ...(picture_version ? { pictureUrl: pictureUrl('shuls', row.shulId, picture_version) } : {}) }));
+    function getUser(id, shulId) {
+        const user = decodeUser(shulId === undefined
+            ? db.prepare(`${userQuery} WHERE u.id = ?`).get(id)
+            : db.prepare(`${memberQuery} WHERE u.id = ? AND m.shul_id = ?`).get(id, shulId));
+        return user;
+    }
+    function selectMembership(userId, shulId) {
+        const membership = db.prepare('SELECT * FROM shul_memberships WHERE user_id = ? AND shul_id = ?').get(userId, shulId);
+        if (!membership) throw Object.assign(new Error('Your account is not connected to that shul.'), { status: 403 });
+        db.prepare("UPDATE users SET shul_id = ?, role = ?, frozen = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+            .run(shulId, membership.role, membership.frozen, userId);
+        return getUser(userId);
+    }
+    function removeMembership(userId, shulId) {
+        const current = getUser(userId);
+        db.prepare('DELETE FROM shul_memberships WHERE user_id = ? AND shul_id = ?').run(userId, shulId);
+        if (current.shulId !== shulId) return;
+        const next = db.prepare('SELECT shul_id FROM shul_memberships WHERE user_id = ? ORDER BY created_at, shul_id LIMIT 1').get(userId);
+        if (next) selectMembership(userId, next.shul_id);
+        else db.prepare("UPDATE users SET shul_id = NULL, role = CASE WHEN role = 'admin' THEN 'member' ELSE role END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(userId);
+    }
     function insertShul(input) {
         validateKeys(input, [...shulFields, 'settings'], 'shul');
         const values = shulValues(input);
@@ -332,6 +385,29 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (tokenHash !== undefined)
             db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
         return getUser(id);
+    }
+
+    function requestToJoin(user, shul, { emailEnabled = false, now = new Date() } = {}) {
+        const added = db.prepare('INSERT OR IGNORE INTO shul_join_requests (shul_id, user_id) VALUES (?, ?)').run(shul.id, user.id);
+        if (!added.changes) return;
+        const admins = db.prepare("SELECT user_id FROM shul_memberships WHERE shul_id = ? AND role = 'admin' AND frozen = 0").all(shul.id);
+        const recipientIds = admins.map(row => row.user_id);
+        const message = recordAccessNotice(shul.id, { recipientIds, subject: 'New request to join your shul',
+            body: `${user.firstName} ${user.lastName} (${user.email}) asked to join ${shul.name}. Approve or decline the request in Shul Management, under Requests to Join.` });
+        if (message && emailEnabled) queueJoinRequestEmails({ shulId: shul.id, userId: user.id, recipientIds, message, now });
+    }
+
+    function removeJoinRequest(shulId, userId) {
+        const removed = db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(shulId, userId).changes > 0;
+        if (removed) dropJoinRequestEmails(shulId, userId);
+        return removed;
+    }
+
+    function requireShulAdmin(actorId, shulId) {
+        const actor = getUser(actorId);
+        if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+            throw Object.assign(new Error('Only this shul’s active administrators can manage who joins.'), { status: 403 });
+        return requireRecord(getShul(shulId), 'Shul');
     }
 
     function requireRecord(record, name) {
@@ -364,7 +440,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         const values = guestReaderValues(shulId, guest);
         const existingId = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(values[4])?.id;
         if (existingId) {
-            const existing = getUser(existingId);
+            const existing = getUser(existingId, shulId) ?? getUser(existingId);
             if (existing.frozen) throw Object.assign(new Error('This guest account is frozen and cannot register readings.'), { status: 403 });
             if (existing.shulId !== shulId || existing.role !== 'guest')
                 throw Object.assign(new Error('This email belongs to a member, administrator, or another shul. Choose their profile or use another email.'), { status: 409 });
@@ -420,7 +496,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     return { guestReader: [shulId, dateString, desc, aliyah, patch.guest] };
                 }
                 if (patch.readerId !== null) {
-                    const reader = typeof patch.readerId === 'string' ? getUser(patch.readerId) : null;
+                    const reader = typeof patch.readerId === 'string' ? getUser(patch.readerId, shulId) : null;
                     if (!reader || reader.shulId !== shulId) throw new TypeError('Choose a user from this shul');
                 }
                 return { reader: [shulId, dateString, desc, aliyah, patch.readerId] };
@@ -471,7 +547,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     const readerId = value.reader[4];
                     if (readerId === null) removeReader.run(...value.reader.slice(0, 4));
                     else {
-                        if (getUser(readerId)?.shulId !== shulId) throw new TypeError('Choose a user from this shul');
+                        if (!getUser(readerId, shulId)) throw new TypeError('Choose a user from this shul');
                         readerStatement.run(...value.reader);
                     }
                 } else if (value.occasions) occasionsStatement.run(...value.occasions);
@@ -480,8 +556,8 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         });
     }
 
-    const { recordReadingConfirmation, recordSystemNotification, ...messaging } = createMessagingRepository(db, { transaction, getUser, getShul });
-    const { recordRegistrationNotifications, ...notifications } = createNotificationRepository(db, { transaction, getUser, getShul, recordSystemNotification });
+    const { recordReadingConfirmation, recordSystemNotification, recordAccessNotice, ...messaging } = createMessagingRepository(db, { transaction, getUser, getShul });
+    const { recordRegistrationNotifications, queueJoinRequestEmails, dropJoinRequestEmails, ...notifications } = createNotificationRepository(db, { transaction, getUser, getShul, recordSystemNotification });
     messaging.purgeExpiredMessages();
     return {
         ...messaging,
@@ -540,15 +616,16 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         listGuestRegistrations(userId) {
             return db.prepare(`SELECT r.shul_id, s.name AS shul_name, r.reading_date, r.reading_name, r.aliyah, r.user_id
                 FROM reading_readers r JOIN shuls s ON s.id = r.shul_id
-                JOIN users u ON u.id = r.user_id AND u.shul_id = r.shul_id
+                JOIN shul_memberships m ON m.user_id = r.user_id AND m.shul_id = r.shul_id
                 WHERE r.registered_by_user_id = ?
                 ORDER BY r.reading_date, r.reading_name, r.aliyah`).all(userId)
                 .map(row => ({ shulId: row.shul_id, shulName: row.shul_name, dateString: row.reading_date,
-                    desc: row.reading_name, aliyah: row.aliyah, reader: getUser(row.user_id) }));
+                    desc: row.reading_name, aliyah: row.aliyah, reader: getUser(row.user_id, row.shul_id) }));
         },
         listReadingReaders(shulId) {
-            const rows = db.prepare(`SELECT r.reading_date, r.reading_name, r.aliyah, u.id, u.first_name, u.last_name, u.email, u.role, u.title, pic.version AS picture_version
-                FROM reading_readers r JOIN users u ON u.id = r.user_id AND u.shul_id = r.shul_id
+            const rows = db.prepare(`SELECT r.reading_date, r.reading_name, r.aliyah, u.id, u.first_name, u.last_name, u.email, m.role, u.title, pic.version AS picture_version
+                FROM reading_readers r JOIN users u ON u.id = r.user_id
+                JOIN shul_memberships m ON m.user_id = u.id AND m.shul_id = r.shul_id
                 LEFT JOIN user_pictures pic ON pic.user_id = u.id WHERE r.shul_id = ?
                 ORDER BY r.reading_date, r.reading_name, r.aliyah`).all(shulId);
             const assignedByUser = new Map();
@@ -586,17 +663,22 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 source: row.source, capturedAt: row.captured_at } : null;
         },
         getUser,
+        listMemberships,
         getCredentials(value) {
             const row = db.prepare(`SELECT u.id, c.password_hash FROM users u
                 LEFT JOIN user_credentials c ON c.user_id = u.id WHERE u.email = ?`).get(email(value));
             return row ? { userId: row.id, passwordHash: row.password_hash ?? null } : null;
         },
-        createAccount(input, passwordHash, tokenHash, expiresAt) {
+        createAccount(input, passwordHash, tokenHash, expiresAt, emailOptions) {
             validateKeys(input, ['shulCode', 'title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone'], 'registration');
             return transaction(() => {
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(input.shulCode));
                 if (!shul) throw new TypeError('No shul matches that code. Check with your shul administrator.');
-                return insertAccount({ ...input, shulId: shul.shul_id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+                const target = getShul(shul.shul_id);
+                // A private shul's code only asks to join; the account has no shul until it is approved.
+                const user = insertAccount({ ...input, shulId: target.isPrivate ? null : target.id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+                if (target.isPrivate) requestToJoin(user, target, emailOptions);
+                return user;
             });
         },
         createShulAccount(input, shulInput, passwordHash, tokenHash, expiresAt) {
@@ -618,17 +700,70 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 return getUser(user.id);
             });
         },
-        joinShul(userId, code) {
+        joinShul(userId, code, emailOptions) {
             return transaction(() => {
                 const user = requireRecord(getUser(userId), 'User');
                 if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot join a shul.'), { status: 403 });
-                if (user.shulId !== null)
-                    throw Object.assign(new Error('Your account already belongs to a shul. Reload to see your current membership.'), { status: 409 });
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(code));
                 if (!shul) throw new TypeError('No shul matches that code. Check the code or search for your shul.');
-                db.prepare("UPDATE users SET shul_id = ?, role = 'member', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-                    .run(shul.shul_id, user.id);
-                return getUser(user.id);
+                if (getUser(userId, shul.shul_id))
+                    throw Object.assign(new Error('You are already connected to this shul. Select it in the shul switcher.'), { status: 409 });
+                const target = getShul(shul.shul_id);
+                if (target.isPrivate) {
+                    requestToJoin(user, target, emailOptions);
+                    return { pending: true, shulId: target.id, shulName: target.name };
+                }
+                db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(user.id, target.id);
+                removeJoinRequest(target.id, user.id);
+                return selectMembership(user.id, target.id);
+            });
+        },
+        setShulPrivacy(shulId, actorId, isPrivate, { guestAccess, guestContactVisible } = {}) {
+            if (typeof isPrivate !== 'boolean') throw new TypeError('Choose private or public.');
+            if (guestAccess !== undefined && !['none', 'view', 'register'].includes(guestAccess)) throw new TypeError('Choose what guests can do.');
+            if (guestContactVisible !== undefined && typeof guestContactVisible !== 'boolean') throw new TypeError('Choose whether guests can see your contact details.');
+            return transaction(() => {
+                const current = requireShulAdmin(actorId, shulId);
+                // Going private hides contact details unless the administrator chooses otherwise.
+                const contactVisible = guestContactVisible ?? (isPrivate && !current.isPrivate ? false : current.guestContactVisible);
+                db.prepare("UPDATE shuls SET is_private = ?, guest_access = ?, guest_contact_visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(Number(isPrivate), guestAccess ?? current.guestAccess, Number(contactVisible), shulId);
+                return getShul(shulId);
+            });
+        },
+        listUserJoinRequests(userId) {
+            return db.prepare(`SELECT r.shul_id AS shulId, s.name AS shulName, r.created_at AS createdAt
+                FROM shul_join_requests r JOIN shuls s ON s.id = r.shul_id WHERE r.user_id = ? ORDER BY r.created_at, s.id`).all(userId).map(row => ({ ...row }));
+        },
+        cancelJoinRequest(userId, shulId) {
+            return transaction(() => removeJoinRequest(shulId, userId));
+        },
+        listShulJoinRequests(shulId, actorId) {
+            requireShulAdmin(actorId, shulId);
+            return db.prepare(`SELECT u.id AS userId, u.title, u.first_name AS firstName, u.last_name AS lastName, u.email, r.created_at AS createdAt
+                FROM shul_join_requests r JOIN users u ON u.id = r.user_id WHERE r.shul_id = ? ORDER BY r.created_at, u.id`).all(shulId).map(row => ({ ...row }));
+        },
+        decideJoinRequest(shulId, actorId, userId, approve) {
+            if (typeof approve !== 'boolean') throw new TypeError('Approve or decline the request.');
+            return transaction(() => {
+                const shul = requireShulAdmin(actorId, shulId);
+                if (!removeJoinRequest(shulId, userId))
+                    throw Object.assign(new Error('This request was already handled or withdrawn.'), { status: 404 });
+                if (!approve) return null;
+                if (!getUser(userId, shulId)) {
+                    db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(userId, shulId);
+                    // Only open the shul for someone who has none; never switch an active shul from here.
+                    if (!getUser(userId).shulId) selectMembership(userId, shulId);
+                    recordAccessNotice(shulId, { recipientIds: [userId], subject: 'Your request to join was approved',
+                        body: `You’re now a member of ${shul.name}. Choose it from Your Shuls to see its schedule and register for readings.` });
+                }
+                return getUser(userId, shulId);
+            });
+        },
+        switchShul(userId, shulId) {
+            if (typeof shulId !== 'string' || !shulId || shulId.length > 254) throw new TypeError('Choose a connected shul.');
+            return transaction(() => {
+                requireRecord(getUser(userId), 'User');
+                return selectMembership(userId, shulId);
             });
         },
         createShulForUser(userId, shulInput, expectedShulId) {
@@ -637,11 +772,8 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot register a shul.'), { status: 403 });
                 if (user.shulId !== expectedShulId)
                     throw Object.assign(new Error('Your shul membership changed. Reload before registering your shul.'), { status: 409 });
-                if (user.shulId && user.role === 'admin'
-                    && !db.prepare("SELECT 1 FROM users WHERE shul_id = ? AND role = 'admin' AND frozen = 0 AND id != ?").get(user.shulId, user.id))
-                    throw Object.assign(new Error('Appoint another active administrator in your current shul before starting a new one.'), { status: 409 });
                 const shul = insertShul(shulInput);
-                db.prepare("UPDATE users SET shul_id = ?, role = 'admin', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+                db.prepare("UPDATE users SET shul_id = ?, role = 'admin', frozen = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
                     .run(shul.id, user.id);
                 return getUser(user.id);
             });
@@ -712,7 +844,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                       AND s.phone = json_extract(i.info_json, '$.phone')
                       AND s.address = json_extract(i.info_json, '$.address')
                       AND settings.settings_json = i.settings_json
-                      AND NOT EXISTS (SELECT 1 FROM users WHERE shul_id = s.id)
+                      AND NOT EXISTS (SELECT 1 FROM shul_memberships WHERE shul_id = s.id)
                       AND NOT EXISTS (SELECT 1 FROM reading_readers WHERE shul_id = s.id)
                       AND NOT EXISTS (SELECT 1 FROM reading_locks WHERE shul_id = s.id)
                       AND NOT EXISTS (SELECT 1 FROM reading_occasions WHERE shul_id = s.id)
@@ -730,7 +862,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         },
         getUserByEmail: value => decodeUser(db.prepare(`${userQuery} WHERE u.email = ?`).get(email(value))),
         listShuls: () => db.prepare(`${shulQuery} ORDER BY s.name, s.id`).all().map(decodeShul),
-        listShulUsers: shulId => db.prepare(`${userQuery} WHERE u.shul_id = ? ORDER BY u.last_name, u.first_name, u.id`).all(shulId).map(decodeUser),
+        listShulUsers: shulId => db.prepare(`${memberQuery} WHERE m.shul_id = ? ORDER BY u.last_name, u.first_name, u.id`).all(shulId).map(decodeUser),
         updateShulUsers(shulId, actorId, changes) {
             return transaction(() => {
                 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
@@ -748,7 +880,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                         || (!('role' in change) && !('profile' in change) && !('picture' in change) && !('frozen' in change)))
                         throw new TypeError('Choose a valid, unique user and action.');
                     seen.add(change.userId);
-                    const target = getUser(change.userId);
+                    const target = getUser(change.userId, shulId);
                     if (!target || target.shulId !== shulId) fail(404, 'User no longer belongs to this shul.');
                     if (target.id === actorId) fail(400, 'You cannot change your own shul role, association, or frozen status.');
                     if (target.role !== change.previousRole) fail(409, 'A user’s role has changed. Reload the page before publishing.');
@@ -757,8 +889,9 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                             throw new TypeError('Provide the new and previous frozen status.');
                         if (target.frozen !== change.previousFrozen) fail(409, 'A user’s frozen status has changed. Reload the page before publishing.');
                         if (change.role === null) throw new TypeError('Freeze an account separately from removing it from the shul.');
-                        db.prepare("UPDATE users SET frozen = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-                            .run(Number(change.frozen), target.id);
+                        db.prepare('UPDATE shul_memberships SET frozen = ? WHERE user_id = ? AND shul_id = ?').run(Number(change.frozen), target.id, shulId);
+                        db.prepare("UPDATE users SET frozen = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND shul_id = ?")
+                            .run(Number(change.frozen), target.id, shulId);
                     } else if ('previousFrozen' in change) throw new TypeError('Provide a frozen status change with its previous value.');
                     if ('profile' in change) {
                         if (target.role === 'admin' || change.role === null)
@@ -793,14 +926,15 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     if (change.role === null) {
                         if (target.role === 'admin') fail(400, 'Demote an administrator before removing them from the shul.');
                         db.prepare('DELETE FROM reading_readers WHERE shul_id = ? AND user_id = ?').run(shulId, target.id);
-                        db.prepare("UPDATE users SET shul_id = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(target.id);
+                        removeMembership(target.id, shulId);
                     } else if ('role' in change) {
                         if (target.role === 'guest' || target.role === change.role)
                             fail(400, 'Only members can be promoted and administrators demoted.');
-                        db.prepare("UPDATE users SET role = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(change.role, target.id);
+                        db.prepare('UPDATE shul_memberships SET role = ? WHERE user_id = ? AND shul_id = ?').run(change.role, target.id, shulId);
+                        db.prepare("UPDATE users SET role = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND shul_id = ?").run(change.role, target.id, shulId);
                     }
                 }
-                return db.prepare(`${userQuery} WHERE u.shul_id = ? ORDER BY u.last_name, u.first_name, u.id`).all(shulId).map(decodeUser);
+                return db.prepare(`${memberQuery} WHERE m.shul_id = ? ORDER BY u.last_name, u.first_name, u.id`).all(shulId).map(decodeUser);
             });
         },
         getUserShul: userId => {
@@ -827,8 +961,8 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     'admin_daily_report_preferences', 'shul_notification_settings', 'messages']) {
                     db.prepare(`DELETE FROM ${table} WHERE shul_id = ?`).run(shulId);
                 }
-                db.prepare(`UPDATE users SET shul_id = NULL, role = CASE WHEN role = 'admin' THEN 'member' ELSE role END,
-                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE shul_id = ?`).run(shulId);
+                for (const { user_id } of db.prepare('SELECT user_id FROM shul_memberships WHERE shul_id = ?').all(shulId))
+                    removeMembership(user_id, shulId);
                 db.prepare('DELETE FROM shuls WHERE id = ?').run(shulId);
             });
         },
@@ -849,7 +983,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     if (!userTitles.includes(guest.title)) throw new TypeError('Choose a title from the list.');
                     const values = userValues({ ...guest, shulId, role: 'guest' });
                     const existingId = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(values[4])?.id;
-                    const existing = existingId ? getUser(existingId) : null;
+                    const existing = existingId ? getUser(existingId, shulId) ?? getUser(existingId) : null;
                     if (existing?.frozen) throw Object.assign(new Error('This guest account is frozen and cannot register readings. Contact the shul administrator.'), { status: 403 });
                     if (existing) {
                         // Email identifies a guest even if later forms use different names or omit Hebrew details.
@@ -925,6 +1059,10 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const current = requireRecord(getUser(id), 'User');
                 const values = userValues({ ...current, ...patch });
+                // Explicit legacy profile reassociation replaces the selected membership;
+                // joining/creating another shul uses the additive membership methods.
+                if ('shulId' in patch && patch.shulId !== current.shulId && current.shulId)
+                    db.prepare('DELETE FROM shul_memberships WHERE user_id = ? AND shul_id = ?').run(id, current.shulId);
                 db.prepare(`UPDATE users SET shul_id = ?, first_name = ?, last_name = ?, hebrew_name = ?, email = ?, phone = ?, role = ?, title = ?,
                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(...values, id);
                 if ('picture' in patch) writePicture('users', id, patch.picture);

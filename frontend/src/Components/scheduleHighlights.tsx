@@ -6,7 +6,7 @@ import type { ShulEvent } from '../../../interfaces/shulEvent.mts';
 import type { ParshaObj } from './parsha.tsx';
 import { scheduleHighlights, localToday } from '../scheduleHighlights.ts';
 import type { ScheduleHighlight } from '../scheduleHighlights.ts';
-import { readingAnchor } from '../readingAnchor.ts';
+import { readingScheduleHref } from '../readingAnchor.ts';
 import { ReadingCardArrow } from './readingCardArrow.tsx';
 import { EventCard } from './eventCard.tsx';
 import { availableAliyot } from '../quickStartReadings.ts';
@@ -33,11 +33,10 @@ function HighlightRow({ items, prompt, label }: { items: ReactNode[]; prompt?: R
     </div>;
 }
 
-export function ScheduleHighlights({ readings, saved, events, eventsLoading, eventsError, signedIn, onSelect, shulId, donationUrl, donationSettings }: {
+export function ScheduleHighlights({ readings, saved, events, eventsLoading, eventsError, signedIn, shulId, donationUrl, donationSettings }: {
     shulId?: string; donationUrl?: string; donationSettings?: DonationDisplaySettings;
     readings: ParshaObj[]; saved: SignificantPortion[]; events: ShulEvent[];
     eventsLoading: boolean; eventsError: string; signedIn: boolean;
-    onSelect: (reading: ParshaObj) => void;
 }) {
     const [expanded, setExpanded] = useState(false);
     const extraId = useId();
@@ -48,10 +47,7 @@ export function ScheduleHighlights({ readings, saved, events, eventsLoading, eve
         if (item.kind === 'event') return <li key={item.id}><EventCard event={item.event} compact /></li>;
         const { reading, occasions } = item;
         const available = availableAliyot(reading).length;
-        return <li key={item.id}><a className="highlight-parsha-card" href={`#${encodeURIComponent(readingAnchor(reading))}`} onClick={event => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault(); onSelect(reading);
-        }}>
+        return <li key={item.id}><a className="highlight-parsha-card" href={readingScheduleHref(reading, shulId)}>
             <span className="highlight-kind">Significant parsha</span>
             <strong className="highlight-card-name">{reading.desc}<ReadingCardArrow /></strong>
             <span>{reading.gregDate} · {reading.hDate}</span>

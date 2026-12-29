@@ -71,7 +71,7 @@ test('freeze status persists and old accounts migrate to unfrozen without changi
     const beforeMigration = db.getUser(member.id);
     db.close();
     const legacy = new DatabaseSync(path);
-    legacy.exec('ALTER TABLE users DROP COLUMN frozen; DELETE FROM schema_migrations WHERE version >= 31');
+    legacy.exec('DROP TRIGGER IF EXISTS users_insert_membership; DROP TRIGGER IF EXISTS users_update_membership; DROP TABLE IF EXISTS shul_memberships; ALTER TABLE users DROP COLUMN frozen; DELETE FROM schema_migrations WHERE version >= 31');
     legacy.close();
     db = openDatabase(path);
     try { assert.deepEqual(db.getUser(member.id), { ...beforeMigration, frozen: false }); }

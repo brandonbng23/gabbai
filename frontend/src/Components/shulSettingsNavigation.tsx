@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 const settingsSections = [
     { id: 'shul-info-heading', label: 'Shul Info' },
     { id: 'schedule-heading', label: 'Schedule' },
+    { id: 'shul-privacy-heading', label: 'Privacy' },
     { id: 'notification-settings-heading', label: 'Communication' },
     { id: 'disband-shul-heading', label: 'Disband Shul' },
 ];

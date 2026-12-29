@@ -11,6 +11,7 @@ const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash('sha256').update(value).digest('hex');
 
 export function installAuthentication(app, database, { development, preview, fallbackUserId, clock = () => new Date() }) {
+    const emailOptions = req => ({ emailEnabled: req.app.locals.mailer.enabled && !preview });
     const sessionUser = user => !user?.shulId ? user : { ...user,
         assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day, false, schedulePublicationDates(database, user.shulId)) };
     if (process.env.GABBAI_TRUST_PROXY?.trim().toLowerCase() === 'true') app.set('trust proxy', 1);
@@ -30,13 +31,17 @@ export function installAuthentication(app, database, { development, preview, fal
         req.sessionUserId = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
             ? database.getSessionUserId(digest(token)) : null;
         req.currentUserId = token === undefined ? fallbackUserId : req.sessionUserId;
+        // Background sync names the account that made a change. Refuse it if someone else is signed in now.
+        const intendedUser = req.get('x-gabbai-user');
+        if (intendedUser !== undefined && intendedUser !== encodeURIComponent(req.currentUserId ?? ''))
+            return res.status(401).json({ error: 'Sign in to the account that made this change.' });
         if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
             const origin = req.get('origin');
             if ((origin && origin !== `${req.protocol}://${req.host}`) || req.get('sec-fetch-site') === 'cross-site')
                 return res.status(403).json({ error: 'This request must come from Gabbai.' });
             // Keep sessions usable for viewing, but enforce the current freeze state on every write.
             if (req.currentUserId && database.getUser(req.currentUserId)?.frozen
-                && !['/auth/signin', '/auth/signout', '/auth/demo'].includes(req.path.replace(/\/$/, ''))) {
+                && !['/auth/signin', '/auth/signout', '/auth/demo', '/auth/switch-shul'].includes(req.path.replace(/\/$/, ''))) {
                 return res.status(403).json({ error: 'Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.' });
             }
         }
@@ -116,10 +121,12 @@ export function installAuthentication(app, database, { development, preview, fal
             const user = newShul
                 ? database.createShulAccount(profile, { name: shulName, address: shulAddress ?? '',
                     settings: { hebYear: new HDate().getFullYear() } }, passwordHash, digest(token), Date.now() + sessionAge)
-                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
+                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge, emailOptions(req));
             revokePrevious(req);
             setCookie(res, token);
-            return res.status(201).json(sessionUser(user));
+            res.status(201).json(sessionUser(user));
+            req.app.locals.notifications.wake();
+            return;
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -162,7 +169,34 @@ export function installAuthentication(app, database, { development, preview, fal
         if (limited(req, res, 'join-shul', 10)) return;
         try {
             validateKeys(req.body, ['shulCode'], 'shul membership');
-            return res.json(sessionUser(database.joinShul(req.sessionUserId, req.body.shulCode)));
+            const result = database.joinShul(req.sessionUserId, req.body.shulCode, emailOptions(req));
+            if (!result.pending) return res.json(sessionUser(result));
+            res.status(202).json(result);
+            req.app.locals.notifications.wake();
+        } catch (error) { return failure(error, res, next); }
+    });
+
+    app.get('/api/me/shuls', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to view your shuls.' });
+        const user = database.getUser(req.sessionUserId);
+        return res.json({ activeShulId: user.shulId, memberships: database.listMemberships(user.id),
+            requests: database.listUserJoinRequests(user.id) });
+    });
+
+    app.delete('/api/me/join-requests/:shulId', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to manage your requests.' });
+        database.cancelJoinRequest(req.sessionUserId, req.params.shulId);
+        return res.status(204).end();
+    });
+
+    app.post('/api/auth/switch-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to switch shuls.' });
+        try {
+            validateKeys(req.body, ['shulId'], 'shul selection');
+            return res.json(sessionUser(database.switchShul(req.sessionUserId, req.body.shulId)));
         } catch (error) { return failure(error, res, next); }
     });
 

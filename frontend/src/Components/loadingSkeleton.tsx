@@ -1,4 +1,4 @@
-type SkeletonVariant = 'quick-start' | 'highlights' | 'events' | 'schedule' | 'profile' | 'settings' | 'shul-management' | 'user-settings' | 'user-readings' | 'reading-cards' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients' | 'security' | 'notifications' | 'shul-search';
+type SkeletonVariant = 'browse' | 'shuls' | 'launch' | 'quick-start' | 'highlights' | 'events' | 'schedule' | 'profile' | 'settings' | 'shul-management' | 'user-settings' | 'user-readings' | 'reading-cards' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients' | 'security' | 'notifications' | 'shul-search';
 
 function Block({ width = '100%', className = '' }: { width?: string; className?: string }) {
     return <span className={`skeleton-block ${className}`} style={{ width }} />;
@@ -209,7 +209,11 @@ function AnalyticsPlaceholder() {
 
 function Administration({ management }: { management: boolean }) {
     return <div className="account-page-content">
+        <div className="account-page-sections shul-admin-summary"><Profile /></div>
         <div className="skeleton-admin-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div>
+        <div className="skeleton-page-heading account-page-header">
+            <div className="skeleton-card-content"><Block width="240px" className="skeleton-page-title" /><Block width="320px" /></div>
+        </div>
         <div className="skeleton-admin-navigation">{Array.from({ length: management ? 5 : 4 }, (_, index) => <Block className="skeleton-input" key={index} />)}</div>
         <div className="account-page-sections">
             {management ? <>
@@ -226,7 +230,7 @@ function Administration({ management }: { management: boolean }) {
                     <Block width="38px" className="skeleton-toggle" /><div className="donation-highlight-preview"><div className="shul-event-card skeleton-card-content"><Block width="80%" /><Block /><Block width="90%" /></div></div>
                     <Block width="38px" className="skeleton-toggle" /><DonationBanner /><Block className="skeleton-change-log" />
                 </div>
-            </> : <><Profile /><FormPanel /><FormPanel fields={8} />
+            </> : <><FormPanel /><FormPanel fields={8} />
                 <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" /><Notifications /></div>
                 <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Block width="85%" /><Block width="150px" className="skeleton-input" /></div>
             </>}
@@ -257,15 +261,38 @@ function ShulInformation() {
 }
 
 export function LoadingSkeleton({ variant = 'schedule', page = false, showDonation = false, guestRegistration = false }: { variant?: SkeletonVariant; page?: boolean; showDonation?: boolean; guestRegistration?: boolean }) {
-    if (page && variant === 'schedule') return <main className="schedule-page skeleton-state" role="status" aria-label="Loading schedule" aria-busy="true">
-        <span className="visually-hidden">Loading schedule…</span>
+    if (page && variant === 'browse') return <main className="shul-selector-page guest-browse-page skeleton-state" role="status" aria-label="Loading shul finder" aria-busy="true">
+        <span className="visually-hidden">Loading shul finder…</span>
+        <header className="shul-selector-heading skeleton-card-content" aria-hidden="true"><Block width="280px" className="skeleton-page-title" /><Block width="320px" /></header>
+        <div className="guest-browse-panel skeleton-card-content" aria-hidden="true"><Block width="100px" className="skeleton-label" /><div className="skeleton-actions">{Array.from({ length: 4 }, (_, index) => <Block width="48px" className="skeleton-input" key={index} />)}</div><Block width="200px" /><Block className="skeleton-input" /></div>
+    </main>;
+    if (page && variant === 'shuls') return <main className="shul-selector-page skeleton-state" role="status" aria-label="Loading your shuls" aria-busy="true">
+        <span className="visually-hidden">Loading your shuls…</span>
+        <header className="shul-selector-heading skeleton-card-content" aria-hidden="true"><Block width="280px" className="skeleton-page-title" /></header>
+        <ul className="shul-selector-grid" aria-hidden="true">{Array.from({ length: 4 }, (_, index) => <li key={index}>
+            <div className="shul-selector-card"><Block width="136px" className="skeleton-avatar profile-picture profile-picture-square" /><Block width="80%" /><Block width="60%" className="skeleton-label" /></div>
+        </li>)}</ul>
+    </main>;
+    if (page && variant === 'launch') return <main className="schedule-page launch-page skeleton-state" role="status" aria-label="Loading Launchpad" aria-busy="true">
+        <span className="visually-hidden">Loading Launchpad…</span>
         <div className="quick-start" aria-hidden="true">
+            <div className="launchpad-shul-menu"><Block width="56px" className="skeleton-avatar skeleton-shul-picture" /></div>
             <div className="welcome-bar skeleton-welcome"><Block width="min(480px, 85%)" className="skeleton-title" /></div>
             <div className="quick-start-search skeleton-quick-start-search"><Block width="240px" className="skeleton-label" /><Block className="skeleton-input" /></div>
             <div className="quick-start-upcoming"><UpcomingReadings /></div>
             <div className="quick-start-reveal"><Block width="140px" className="skeleton-label" /></div>
         </div>
-        <div className="schedule-content" aria-hidden="true"><Highlights /><LoadingSkeleton variant="schedule" /></div>
+        <div className="schedule-content" aria-hidden="true"><Highlights /></div>
+    </main>;
+    if (page && variant === 'schedule') return <main className="schedule-page full-schedule-page skeleton-state" role="status" aria-label="Loading schedule" aria-busy="true">
+        <span className="visually-hidden">Loading schedule…</span>
+        <header className="full-schedule-header my-shul-header" aria-hidden="true">
+            <div className="my-shul-identity">
+                <Block width="80px" className="skeleton-avatar skeleton-shul-picture" />
+                <div className="skeleton-profile-name"><div className="shul-name-row"><Block width="280px" className="skeleton-page-title" /><div className="shul-schedule-tags"><Block width="90px" className="skeleton-pill" /><Block width="70px" className="skeleton-pill" /></div></div></div>
+            </div>
+        </header>
+        <div className="schedule-content" aria-hidden="true"><LoadingSkeleton variant="schedule" /></div>
     </main>;
     if (page && variant === 'messages') return <main className="messages-page skeleton-state" role="status" aria-label="Loading messages" aria-busy="true">
         <span className="visually-hidden">Loading messages…</span>
@@ -278,21 +305,21 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
             <section className="message-view"><LoadingSkeleton variant="message-view" /></section>
         </div>
     </main>;
-    const label = ({ 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
+    const label = ({ browse: 'shul finder', shuls: 'your shuls', launch: 'Launchpad', 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
         registration: 'registration details', users: 'shul users', readings: 'readings', messages: 'messages', 'message-view': 'message', 'message-thread': 'conversation', 'message-recipients': 'recipients' })[variant];
     const settingsPage = page && ['profile', 'settings', 'shul-management', 'user-settings', 'user-readings'].includes(variant);
     return <div className={`skeleton-state skeleton-state-${variant}${settingsPage ? ' account-page' : ''}${variant === 'shul' ? ' my-shul-page' : ''}`}
         role="status" aria-label={`Loading ${label}`} aria-busy="true">
         <span className="visually-hidden">Loading {label}…</span>
         <div aria-hidden="true">
-            {page && variant !== 'shul' && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
+            {page && !['shul', 'settings', 'shul-management'].includes(variant) && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
                 <div className="skeleton-card-content">
                     {['profile', 'user-settings'].includes(variant) && <Block width="140px" className="skeleton-label" />}
                     <Block width="240px" className="skeleton-page-title" />
-                    {['user-settings', 'settings', 'shul-management'].includes(variant) && <Block width="320px" />}
+                    {variant === 'user-settings' && <Block width="320px" />}
                 </div>
             </div>}
-            {variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
+            {variant === 'browse' ? <LoadingSkeleton page variant="browse" /> : variant === 'shuls' ? <LoadingSkeleton page variant="shuls" /> : variant === 'launch' ? <><UpcomingReadings /><Highlights /></> : variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
                 : variant === 'security' ? <Security /> : variant === 'notifications' ? <Notifications />
                 : variant === 'shul-search' ? <div className="auth-shul-search-skeleton"><Block width="75%" /><Block width="50%" className="skeleton-label" /></div>
                 : variant === 'reading-cards' ? <div className="user-readings-list">{Array.from({ length: 3 }, (_, index) => <ReadingCardPlaceholder key={index} />)}</div>
@@ -336,16 +363,17 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
                 </div>)}
             </div> : variant === 'registration' ? <div className="skeleton-registration">
                 <div className="register-identity skeleton-card-content"><div className="skeleton-registration-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div><Block width="85%" className="skeleton-label" /></div>
-                <div className="registration-details"><Block width="150px" /><Details count={4} /></div>
+                <div className="registration-details"><Block width="150px" /><Details count={4} /><div className="registration-shul-banner"><div className="registration-shul-row" />{showDonation && <DonationBanner />}</div></div>
                 <div className="registration-details skeleton-card-content"><Block width="150px" />{guestRegistration ? <div className="skeleton-guest-fields"><div className="registration-names"><Details count={3} editable /></div><Details count={2} editable /></div> : <div className="skeleton-profile-summary"><Block width="48px" className="skeleton-avatar-small" /><div className="skeleton-card-content"><Block width="160px" /><Block width="220px" /></div></div>}</div>
                 <div className="skeleton-card-content"><Block width="150px" /><Block width="270px" /><Block width="220px" className="skeleton-label" /></div>
-                {showDonation && <DonationBanner />}
                 <div className="registration-actions"><Block width="260px" /><Block width="190px" className="skeleton-input" /></div>
             </div> : <div className="schedule">
+                <div className="schedule-toolbar"><Block width="180px" className="skeleton-input" /></div>
                 <div className="filterBar filterBar-collapsed"><div className="default-filters">
                     {Array.from({ length: 2 }, (_, index) => <div className="schedule-filter-field" key={index}><div className="filter skeleton-card-content"><Block width="100px" className="skeleton-label" /><Block className="skeleton-input" /></div></div>)}
                     <div className="filterButtons"><Block width="90px" /><Block width="110px" /></div>
                 </div></div>
+                <Block width="130px" className="skeleton-label" />
                 <div className="parshiyot">
                     {Array.from({ length: 3 }, (_, index) => <div className="parsha" key={index}><div className="parsha-content skeleton-card-content">
                         <div className="parsha-title"><Block width="45%" className="skeleton-title" /></div>

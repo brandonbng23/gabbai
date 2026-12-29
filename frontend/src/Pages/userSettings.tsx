@@ -1,4 +1,5 @@
 import { AccountSecurity } from '../Components/accountSecurity.tsx';
+import { LocalMemorySettings } from '../Components/localMemorySettings.tsx';
 import { SignificantPortions } from '../Components/significantPortions.tsx';
 import { UserReadingStats } from '../Components/userReadingStats.tsx';
 import { DismissMessageButton } from '../Components/dismissMessageButton.tsx';
@@ -191,6 +192,7 @@ export function UserSettings({ user, shul, onSaved, onReadingCancelled }: {
                     </section>
                     <SignificantPortions user={user} israel={shul?.settings.il ?? false} onSaved={onSaved} />
                     <AccountSecurity />
+                    <LocalMemorySettings userId={user.id} />
                 </div>
             </div>
         </main>

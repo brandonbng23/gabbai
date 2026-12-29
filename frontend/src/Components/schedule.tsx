@@ -2,7 +2,8 @@ import { useImperativeHandle, useState } from 'react';
 import type { JSX, Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { readingAnchor } from '../readingAnchor.ts';
-import { hasStarredAliyah } from '../scheduleFilters.ts';
+import { hasStarredAliyah, upcomingReadings } from '../scheduleFilters.ts';
+import { localToday } from '../scheduleHighlights.ts';
 import Filter from './filter.tsx';
 import Parsha from './parsha.tsx';
 import type { ParshaObj, ReadingActions } from './parsha.tsx';
@@ -33,8 +34,10 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [starredOnly, setStarredOnly] = useState(false);
+    const [showPast, setShowPast] = useState(false);
     const [selectedYear, setSelectedYear] = useState('all');
-    const scheduleYears = [...new Set(parshiyot.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
+    const visibleReadings = showPast ? parshiyot : upcomingReadings(parshiyot, localToday());
+    const scheduleYears = [...new Set(visibleReadings.map(reading => reading.hebrewYear).filter((year): year is number => year !== undefined))];
 
     useImperativeHandle(ref, () => ({
         revealReading(reading) {
@@ -63,7 +66,7 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
     const today = new Date();
     const rangeStart = toDate(startDate || formatDateString(today, 0));
     const rangeEnd = toDate(endDate || formatDateString(today, 1));
-    const filteredReadings = parshiyot.filter(reading => {
+    const filteredReadings = visibleReadings.filter(reading => {
         if (selectedYear !== 'all' && String(reading.hebrewYear) !== selectedYear) return false;
         if (starredOnly && !hasStarredAliyah(reading, readingStars.starredReadings, shulId)) return false;
         if (searchTerm && !reading.searchTerms.some(term => term.toLowerCase().includes(searchTerm))) return false;
@@ -78,12 +81,14 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
 
     return (
         <div className="schedule">
-            {scheduleYears.length > 1 && <div className="schedule-year-filter">
-                <label htmlFor="schedule-year">Hebrew year</label>
-                <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
-                    <option value="all">All published years</option>
-                    {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
-                </select>
+            {scheduleYears.length > 1 && <div className="schedule-toolbar">
+                <div className="schedule-year-filter">
+                    <label htmlFor="schedule-year">Hebrew year</label>
+                    <select id="schedule-year" value={selectedYear} onChange={event => setSelectedYear(event.target.value)}>
+                        <option value="all">All published years</option>
+                        {scheduleYears.map(year => <option value={year} key={year}>{year}</option>)}
+                    </select>
+                </div>
             </div>}
             <Filter
                 yearFilterActive={selectedYear !== 'all'}
@@ -100,9 +105,14 @@ export default function Schedule({ ref, parshiyot, shulId, currentUserId, onRead
                 setEndDate={setEndDate}
                 starredOnly={starredOnly}
                 setStarredOnly={setStarredOnly}
+                showPast={showPast}
+                setShowPast={value => { setShowPast(value); setSelectedYear('all'); }}
                 showStarredFilter={Boolean(currentUserId)}
                 starredFilterDisabled={!readingStars.starredReadings}
             />
+            <p className="schedule-result-count" role="status" aria-live="polite" aria-atomic="true">
+                {filteredReadings.length} of {visibleReadings.length} readings
+            </p>
             <div className="parshiyot">
                 {filteredReadings.length ? filteredReadings.map(reading => (
                     <Parsha key={`${reading.dateString}-${reading.desc}`} {...reading} shulId={shulId}

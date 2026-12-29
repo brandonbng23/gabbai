@@ -1,6 +1,10 @@
 import type { ParshaData } from '../../interfaces/parshaData.mts';
 import type { StarredReading } from '../../interfaces/user.mts';
 
+export function upcomingReadings<T extends Pick<ParshaData, 'dateString'>>(readings: T[], today: string): T[] {
+    return readings.filter(reading => reading.dateString >= today);
+}
+
 export function hasStarredAliyah(reading: Pick<ParshaData, 'dateString' | 'desc' | 'psukim'>,
     starredReadings: StarredReading[] = [], shulId?: string): boolean {
     if (!shulId) return false;

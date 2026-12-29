@@ -22,9 +22,13 @@
   successful self-service reading registration. The same alert is queued for
   email when available. Daily report switches are independent of the instant-alert
   selection. Admin-assigned slots are included in the roundup.
+- When someone asks to join a private shul, every active admin of that shul gets
+  a system message and, when email is available, an email. An admin gets at most one
+  email per shul-local day about the same person. Emails still queued when the
+  request is answered or withdrawn are removed.
 - **All email types share a limit of 100 outgoing emails across the entire app
   per UTC day**, resetting at midnight UTC. This includes confirmations, instant
-  alerts, and roundups. System inbox messages and registrations continue when
+  alerts, join requests, and roundups. System inbox messages and registrations continue when
   email is disabled, capped, or unavailable.
 - **No emails are dispatched on Friday or Saturday in the shul’s timezone.**
   Without location and sunset settings, this conservative Shabbat pause covers

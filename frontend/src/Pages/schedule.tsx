@@ -1,45 +1,59 @@
-import type { DonationDisplaySettings } from '../../../interfaces/donation.mts';
+import { useEffect, useRef } from 'react';
 import Schedule from '../Components/schedule.tsx';
-import { useRef } from 'react';
-import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import type { ScheduleHandle } from '../Components/schedule.tsx';
-import { QuickStart } from '../Components/quickStart.tsx';
-import { ScheduleHighlights } from '../Components/scheduleHighlights.tsx';
-import type { ShulEvent } from '../../../interfaces/shulEvent.mts';
-import type { SignificantPortion } from '../../../interfaces/significantPortions.mts';
+import { BackToTopButton } from '../Components/backToTopButton.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import type { ParshaObj, ReadingActions } from '../Components/parsha.tsx';
+import { readingAnchor } from '../readingAnchor.ts';
+import { ShulIdentity } from '../Components/shulIdentity.tsx';
+import type { Settings } from '../api.ts';
+import { upcomingReadings } from '../scheduleFilters.ts';
+import { localToday } from '../scheduleHighlights.ts';
 
-export default function SchedulePage({ firstName, shulId, donationUrl, donationSettings, readings, loading, error, currentUserId, onReadingCancelled, significantParshiyot = [], events, eventsLoading, eventsError, ...readingStars }: {
-    firstName?: string;
+export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSettings, readings, loading, error, localMemory = false, ...actions }: {
     shulId?: string;
-    donationUrl?: string;
-    donationSettings?: DonationDisplaySettings;
+    shulName: string;
+    shulPictureUrl?: string;
+    shulSettings?: Pick<Settings, 'a' | 'triennial'>;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
-    significantParshiyot?: SignificantPortion[];
-    events: ShulEvent[];
-    eventsLoading: boolean;
-    eventsError: string;
+    localMemory?: boolean;
 } & ReadingActions) {
-    const schedule = useRef<ScheduleHandle>(null);
     const page = useRef<HTMLElement>(null);
+    const schedule = useRef<ScheduleHandle>(null);
+    const tags: string[] = [];
+    if (shulSettings) {
+        const { a, triennial } = shulSettings;
+        tags.push(triennial.tri ? 'Triennial' : 'Annual Maftir', `${a} ${a === 1 ? 'Aliyah' : 'Aliyot'}`);
+        const maftir = triennial.triMaftir ? 'Triennial Maftir' : triennial.tradMaftir ? 'Traditional Maftir' : 'No Maftir';
+        if (triennial.tri || maftir === 'No Maftir') tags.push(maftir);
+    }
+    if (tags.length === 0) tags.push('Traditional Schedule');
 
-    return <main ref={page} className="schedule-page" tabIndex={-1}>
-        <QuickStart firstName={firstName} readings={readings} loading={loading} error={error}
-            onSelectReading={reading => schedule.current?.revealReading(reading)} />
+    useEffect(() => {
+        if (loading || error) return;
+        function revealLinkedReading() {
+            const reading = upcomingReadings(readings, localToday()).find(item => `#${encodeURIComponent(readingAnchor(item))}` === window.location.hash);
+            if (reading) schedule.current?.revealReading(reading);
+        }
+        revealLinkedReading();
+        window.addEventListener('hashchange', revealLinkedReading);
+        return () => window.removeEventListener('hashchange', revealLinkedReading);
+    }, [readings, loading, error]);
 
-        <div id="full-schedule" className="schedule-content" tabIndex={-1} aria-label="Full schedule">
-        {loading && <LoadingSkeleton variant="highlights" />}
-        {!loading && !error && <ScheduleHighlights readings={readings} saved={significantParshiyot} shulId={shulId} donationUrl={donationUrl} donationSettings={donationSettings}
-            events={events} eventsLoading={eventsLoading} eventsError={eventsError} signedIn={Boolean(currentUserId)}
-            onSelect={reading => schedule.current?.revealReading(reading)} />}
-        {readingStars.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {readingStars.starError}</p>}
-        {loading ? <LoadingSkeleton variant="schedule" />
-            : error ? <p className="page-message" role="alert">{error}</p>
-            : <Schedule ref={schedule} shulId={shulId} parshiyot={readings}
-                currentUserId={currentUserId} onReadingCancelled={onReadingCancelled} {...readingStars} />}
+    return <main ref={page} className="schedule-page full-schedule-page" tabIndex={-1}>
+        <header className="full-schedule-header my-shul-header">
+            <ShulIdentity name={shulName} pictureUrl={shulPictureUrl}
+                tags={tags}
+                href={shulId ? `/shul?${new URLSearchParams({ shul: shulId })}` : '/shul'} />
+        </header>
+        <div id="full-schedule" className="schedule-content" aria-label="Full schedule">
+            {localMemory && <p className="guest-schedule-memory">Stars and guest registrations are remembered on this browser. <a href="/guest-readings">My Readings</a></p>}
+            {actions.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {actions.starError}</p>}
+            {loading ? <LoadingSkeleton variant="schedule" />
+                : error ? <p className="page-message" role="alert">{error}</p>
+                : <Schedule ref={schedule} shulId={shulId} parshiyot={readings} {...actions} />}
         </div>
         <BackToTopButton focusTarget={page} />
     </main>;

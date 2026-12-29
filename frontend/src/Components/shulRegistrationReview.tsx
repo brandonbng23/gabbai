@@ -53,11 +53,10 @@ export function ShulRegistrationReview({ draft, account, accountError }: {
                         <h2>Before you continue</h2>
                         <ul>
                             <li>You’ll become the administrator of {draft.shulName}, responsible for its settings and member access.</li>
-                            <li>You’ll be removed from any shul you’re currently associated with.</li>
+                            <li>Your existing shul memberships and roles will stay connected.</li>
                             {account.shulId && <>
-                                <li>Your account can belong to one shul at a time. Creating this shul moves your membership and ends your member or administrator access to your current shul.</li>
-                                <li>Your previous shul’s records remain there. Its settings and registrations stay with that shul.</li>
-                                {account.role === 'admin' && <li>If you’re the only active administrator of your current shul, appoint another in <a href="/shulManagement" target="_blank" rel="noreferrer">Users &amp; Permissions (new tab)</a> before continuing.</li>}
+                                <li>You can switch between your shuls from your shul’s picture menu on the Launchpad.</li>
+                                <li>Each shul keeps its own settings, registrations, and administrator permissions.</li>
                             </>}
                         </ul>
                     </div>
@@ -65,7 +64,7 @@ export function ShulRegistrationReview({ draft, account, accountError }: {
                         <fieldset disabled={busy}>
                             <legend className="visually-hidden">Confirm shul registration</legend>
                             <label className="auth-membership-confirmation"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required />
-                                {account.shulId ? 'I understand the membership change and want to start this shul with my existing account.' : 'I want to start this shul and become its administrator.'}</label>
+                                I want to start this shul and become its administrator using my existing account.</label>
                             {error && <p className="auth-error" role="alert">{error} <a href={signinUrl}>Sign In Again</a></p>}
                             <button className="auth-submit" type="submit" disabled={!confirmed}>{busy ? 'Registering Shul…' : 'Confirm & Register Shul'}</button>
                             {busy && <span className="visually-hidden" role="status">Registering your shul</span>}

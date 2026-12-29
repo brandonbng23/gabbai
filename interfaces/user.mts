@@ -16,6 +16,15 @@ export interface StarredReading extends UserReading {
     shulName: string;
 }
 
+export interface ShulMembership {
+    shulId: string;
+    shulName: string;
+    code: string;
+    role: 'member' | 'admin' | 'guest';
+    frozen: boolean;
+    pictureUrl?: string;
+}
+
 export interface User {
     id: string;
     shulId: string | null;
@@ -33,7 +42,11 @@ export interface User {
     assignedReadings: UserReading[];
 }
 
-export type ShulUser = Pick<User, 'id' | 'firstName' | 'lastName' | 'email' | 'role' | 'title' | 'pictureUrl' | 'assignedReadings'> & { frozen?: boolean };
+export type ShulUser = Pick<User, 'id' | 'firstName' | 'lastName' | 'email' | 'role' | 'title' | 'pictureUrl' | 'assignedReadings'> & {
+    frozen?: boolean;
+    // Guests of a private shul only learn that the aliyah is taken, not by whom.
+    unavailable?: boolean;
+};
 
 export interface GuestReading extends UserReading {
     registrationType: 'guest';

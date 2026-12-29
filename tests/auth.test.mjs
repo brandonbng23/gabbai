@@ -56,7 +56,7 @@ async function setup(t, options = {}) {
 
 test('app documents disable HTTP caching so history navigation revalidates sessions', async t => {
     const { request } = await setup(t);
-    for (const path of ['/', '/index.html', '/schedule', '/schedule/', '/signin', '/userSettings', '/userView?user=example', '/userReadings', '/userReadings/']) {
+    for (const path of ['/', '/index.html', '/schedule', '/schedule/', '/shuls', '/shuls/', '/browse', '/browse/', '/guest-readings', '/guest-readings/', '/signin', '/userSettings', '/userView?user=example', '/userReadings', '/userReadings/']) {
         const response = await request(path);
         assert.equal(response.status, 200, path);
         assert.equal(response.headers.get('cache-control'), 'no-store', path);
@@ -64,12 +64,13 @@ test('app documents disable HTTP caching so history navigation revalidates sessi
     }
 });
 
-test('the main URL defaults to the standalone schedule and preserves the selected shul', async t => {
+test('the main URL serves the launch page directly with a selected shul', async t => {
     const { request } = await setup(t);
     for (const path of ['/', '/index.html']) {
         const response = await request(`${path}?shul=example`, { redirect: 'manual' });
-        assert.equal(response.status, 302);
-        assert.equal(response.headers.get('location'), '/schedule?shul=example');
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('location'), null);
+        assert.match(response.headers.get('content-type'), /text\/html/);
         assert.equal(response.headers.get('cache-control'), 'no-store');
     }
 });
@@ -265,7 +266,7 @@ test('existing members can start a shul with the same account, credentials, pref
     assert.deepEqual(admin.settings, { language: 'hebrew' });
     assert.deepEqual(db.getCredentials(admin.email), credentials);
     assert.equal(db.getShul(admin.shulId).name, body.shulName);
-    assert.equal(db.listShulUsers(shul.id).length, 0);
+    assert.equal(db.listShulUsers(shul.id).length, 1, 'Creating another shul preserves the original membership');
     assert.equal(db.listShulUsers(admin.shulId).length, 1);
     assert.equal((await request(`/api/shuls/${admin.shulId}/users`, { headers: { Cookie: session } })).status, 200);
     assert.equal((await request('/api/auth/create-shul', json(body, session))).status, 409, 'Repeated submissions must not create another shul');
@@ -281,12 +282,6 @@ test('existing-account shul creation requires a real session and keeps the previ
     assert.equal((await request('/api/auth/create-shul', json(body))).status, 401, 'Development identity alone is insufficient');
     const configured = await request('/api/auth/password', json({ password }));
     const session = cookie(configured);
-    const blocked = await request('/api/auth/create-shul', json(body, session));
-    assert.equal(blocked.status, 409);
-    assert.match((await blocked.json()).error, /another active administrator/);
-    assert.equal(db.listShuls().length, 1);
-    assert.equal(db.getUser(actor.id).shulId, shul.id);
-    db.createUser({ shulId: shul.id, firstName: 'Other', lastName: 'Admin', email: 'other-admin@example.com', role: 'admin' });
     const response = await request('/api/auth/create-shul', json(body, session));
     assert.equal(response.status, 201);
     assert.equal((await response.json()).id, actor.id);
@@ -389,7 +384,8 @@ test('removed users retain personal features, lose shul privileges, and can join
     assert.deepEqual(profile.settings, { language: 'he' });
     assert.equal((await (await request('/api/me', { headers })).json()).shulId, destination.id);
     assert.equal((await request(`/api/shuls/${destination.id}/users`, { headers })).status, 403, 'Joining never grants admin access');
-    assert.equal((await request('/api/auth/join-shul', json({ shulCode: shul.code }, session))).status, 409, 'Join cannot silently replace current membership');
+    assert.equal((await request('/api/auth/join-shul', json({ shulCode: shul.code }, session))).status, 200);
+    assert.equal(db.listMemberships(member.id).length, 2, 'Joining preserves the existing membership');
     const signin = await request('/api/auth/signin', json({ email: details.email, password }));
     assert.equal(signin.status, 200);
     assert.equal((await signin.json()).id, member.id);

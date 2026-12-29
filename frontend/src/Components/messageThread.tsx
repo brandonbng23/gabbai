@@ -2,10 +2,12 @@ import PaperPlaneIcon from './paperPlaneIcon.tsx';
 import { LoadingSkeleton } from './loadingSkeleton.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { settleChanges } from '../localFirst.ts';
 import { getMessageThread, getMessageCounts, replyToMessage } from '../api.ts';
 import type { Message, MessageCounts, MessageThread as Thread } from '../api.ts';
 
-export default function MessageThread({ message, busy, onBusyChange, onUpdate }: {
+export default function MessageThread({ userId, message, busy, onBusyChange, onUpdate }: {
+    userId: string;
     message: Message;
     busy: boolean;
     onBusyChange: (busy: boolean) => void;
@@ -29,7 +31,8 @@ export default function MessageThread({ message, busy, onBusyChange, onUpdate }:
             if (pending || sending.current || document.visibilityState === 'hidden') return;
             pending = true;
             try {
-                const [result, counts] = await Promise.all([getMessageThread(message.id, controller.signal), getMessageCounts(controller.signal)]);
+                const [result, counts] = await Promise.all([getMessageThread(message.id, controller.signal),
+                    settleChanges(userId).then(() => getMessageCounts(controller.signal))]);
                 if (!controller.signal.aborted && !sending.current) {
                     setThread(result);
                     setError('');
@@ -44,7 +47,7 @@ export default function MessageThread({ message, busy, onBusyChange, onUpdate }:
         const focus = () => void refresh();
         window.addEventListener('focus', focus);
         return () => { controller.abort(); window.clearInterval(interval); window.removeEventListener('focus', focus); };
-    }, [message.id, attempt, busy]);
+    }, [userId, message.id, attempt, busy]);
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();

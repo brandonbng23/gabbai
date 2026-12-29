@@ -1,8 +1,9 @@
+import { settleChanges } from '../localFirst.ts';
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../api.js";
 import { ProfilePicture } from "./profilePicture";
 
-function Navbar({ user }: { user: User | null }): React.JSX.Element {
+function Navbar({ user, selectedShulId }: { user: User | null; selectedShulId?: string }): React.JSX.Element {
     const [signingOut, setSigningOut] = useState(false);
     const [error, setError] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
@@ -27,12 +28,16 @@ function Navbar({ user }: { user: User | null }): React.JSX.Element {
         };
     }, [accountOpen]);
     const next = window.location.pathname + window.location.search;
+    const shulId = selectedShulId ?? user?.shulId ?? new URLSearchParams(window.location.search).get('shul');
+    const homeUrl = shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/';
     const signinUrl = `/signin?${new URLSearchParams({ next })}`;
     async function signout() {
         if (signingOut) return;
         setSigningOut(true);
         setError('');
         try {
+            // Anything still unsent stays queued for this account's next sign-in.
+            if (user) await settleChanges(user.id);
             const response = await fetch('/api/auth/signout', { method: 'POST' });
             if (!response.ok) throw new Error('Unable to sign out. Try again.');
             window.location.replace('/signin');
@@ -45,7 +50,7 @@ function Navbar({ user }: { user: User | null }): React.JSX.Element {
         <nav className="navbar navbar-expand-lg">
             <div className="container-fluid">
                 <span>
-                    <a className="navbar-brand" href="/">Gabbai</a>
+                    <a className="navbar-brand" href={homeUrl}>Gabbai</a>
                     <span className="vert-divider"></span>
                     <span className="dashboard-label">{user && !user.shulId ? 'My Account' : 'Dashboard'}</span>
                 </span>

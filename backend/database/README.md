@@ -51,12 +51,54 @@ backend to loopback; browser API requests use the same-origin Vite proxy.
 
 The frontend loads the current user from `/api/me`, reads their assigned shul
 from `/api/shuls/:id`, and generates its schedule from saved settings. The user's
-membership selects their active shul. Without a current user, a `shul` URL
-parameter allows viewing that shul's public schedule and guest registration.
-Shul changes for signed-in users will belong in the future user settings page.
+membership selects their active shul. The public `/browse` page finds shuls by
+code, name, or location and links to their schedule and shul page using the
+`shul` URL parameter. These links work without an account and take precedence
+over a signed-in user's active shul for public viewing. Browsing does not create
+an account, add a membership, or change the account's selected shul. Account
+actions continue to require a session and the appropriate membership.
 My Shul displays the saved profile and reading preferences. The development
-user's first name appears in the greeting. The guest form starts blank so it
-does not accidentally submit the signed-in profile's email as a guest.
+user's first name appears in the greeting. Signed-in guest bookings start blank
+so they do not accidentally submit the signed-in profile's email as a guest.
+
+Anonymous guest memory uses the versioned `gabbai.guest.v1` localStorage key.
+It remembers guest form details (with an opt-out), confirmation-email preference,
+up to 200 successful registration confirmations, up to 200 local stars, and the
+12 most recently browsed shuls. `/guest-readings` exposes these confirmations
+and stars without an account, with search, date filters, per-item forgetting,
+and a clear-memory control. The same page shows the saved form details and recent
+shuls with their own Forget controls, and edits the remember-details and
+confirmation-email preferences. Guests' reading filter and search are restored on
+return. A recent shul is dropped automatically when its page returns 404. Data is local to the browser, visible to anyone
+using it, and updates across tabs. It does not store credentials, authenticate
+the visitor, or authorize cancellation. Forgetting a record never cancels a
+registration. Saved confirmations are historical snapshots; public schedule
+links provide the current assignments. Blocked or full storage never prevents
+registration, and the success screen explains when a local save fails.
+
+Signed-in accounts use separate `gabbai.member.v1.<encoded-user-id>` keys for the
+same browser memory. Their guest-booking drafts and email preference are separate
+from anonymous guests and other accounts. Successful profile and guest bookings,
+loaded profile readings, and account stars have local snapshots; My Readings
+remembers its filter and search. Its Local Memory link opens the account's
+browser snapshots with the same forget/clear controls. Current bookings, stars,
+roles, and memberships still come from authenticated server APIs. Clearing local
+memory does not change those server records, and visiting account pages can
+cache fresh copies again. Profile snapshots are refreshed only for the selected
+community, preserving snapshots from other shuls. No passwords or session tokens
+are stored in browser memory, and signing out does not expose another account's
+memory through the guest view.
+
+Signed-in stars, message read/trash status, and significant parshiyot are saved in
+the browser first and sent to the database in the background. Unsent changes wait
+in `gabbai.pending.v1.<encoded-user-id>`, survive reloads, and retry on load, on
+focus, when the connection returns, and with increasing delays. A newer change to
+the same item replaces the unsent one. Refused changes are undone with a notice.
+Each request names its account in `X-Gabbai-User`, and the API returns 401 when a
+different account is signed in, so a shared browser cannot apply one person's
+changes to another. Registrations, cancellations, sent messages, profiles, roles,
+and shul settings still wait for the server's answer.
+
 My Preferences supports editing the current user's title, first and last name,
 Hebrew name, email, and phone through `PATCH /api/me`. The endpoint uses the
 current identity, validates a partial profile update, and rejects changes to
@@ -160,8 +202,9 @@ The frontend fetches the saved shul profile on page load, so refresh the page
 after updating a profile in the database. Editing the demo seed requires a server
 restart (or a Render redeploy) to apply its updated information.
 The demo user belongs to its own demo shul; unrelated users are never selected.
-The frontend still derives its shul only from that user's membership, with no
-shul selector or shul/year banner.
+The frontend initially displays that user's selected shul. The shul selector
+switches among connected shuls, while public links can display another shul
+without changing the selected membership.
 
 The preview database is separate from the normal application database. Free
 Render services have ephemeral storage, so demo data resets after restarts or
@@ -187,9 +230,61 @@ sending, and delivery scope.
 
 ## Relationships
 
-Each user belongs to exactly one shul through `users.shul_id`. Querying users by
-that field supplies the shul's membership list; no second list needs syncing.
-The user's role is `guest`, `member`, or `admin`, with an optional administrator title.
+Version 37 stores each account's shuls in `shul_memberships`, with a separate
+`guest`, `member`, or `admin` role and frozen status for each membership.
+Existing users are backfilled automatically. `users.shul_id`, `users.role`, and
+`users.frozen` identify the account's selected shul and mirror that membership;
+selection is remembered across sessions. Account profile, credentials, picture,
+and personal preferences stay shared. Joining or creating another shul preserves
+earlier memberships, roles, assignments, and messages.
+
+Use `listShulUsers(shulId)` or `getUser(userId, shulId)` for shul-scoped reads;
+`getUser(userId)` returns the selected shul's context. Authorization uses the
+selected context. Member lists, reader assignments, messages to members, and
+background administrator notifications resolve membership in the owning shul,
+independently of which shul a recipient currently views. Removing a membership
+or disbanding a shul leaves the account and other memberships intact, selecting
+a remaining membership when necessary.
+
+`GET /api/me/shuls` lists the signed-in account's memberships and active shul.
+`POST /api/auth/join-shul` accepts `{ shulCode }` to connect and select a shul
+as a member. `POST /api/auth/switch-shul` accepts `{ shulId }` and selects only
+an existing membership; it cannot change roles. These endpoints require a real
+session, and writes retain same-origin checks. A frozen membership can still be
+viewed or switched away from, but cannot make changes in that shul. The browser
+provides a shul picture menu on the Launchpad. Its Switch Shuls link opens
+`/shuls`, a picture-card selector with an Add a Shul connection dialog.
+
+Version 38 adds `shuls.is_private` and `shul_join_requests`. Shuls are public by
+default. For a private shul, a valid code only creates a request: `joinShul`
+returns `{ pending: true, shulId, shulName }` (HTTP 202), and signing up with the
+code creates an account with no shul plus a request. Every active administrator
+gets a system message and, when email is available, an email. Active administrators change
+the setting with `PATCH /api/shuls/:id/privacy` (`{ isPrivate }`), list requests
+with `GET /api/shuls/:id/join-requests`, and answer them with
+`POST /api/shuls/:id/join-requests/:userId` (`{ approve }`). Approval adds a
+member; it selects the shul only when the person has no other. Requesters see
+their requests in `GET /api/me/shuls` and withdraw them with
+`DELETE /api/me/join-requests/:shulId`. Administrators can still create member
+accounts directly, and existing members are unaffected by the setting.
+
+Private shuls are left out of the public list and search. All of their
+`/api/shuls/:id` routes and schedule return 403 with `privateShul: true` to
+nonmembers, so guests cannot register. Only the shul picture stays reachable by
+its ID. Requests that are waiting when a shul becomes public remain until they are
+answered, withdrawn, or the person joins with the code.
+
+Version 39 adds `shuls.guest_access` (`none`, `view`, or `register`) and
+`shuls.guest_contact_visible`, both changed through the same privacy route. Guest
+access only applies to private shuls and starts at `none`; `view` rejects every
+write from nonmembers. Guests of a private shul never receive its join code or
+reader names: assigned aliyot carry an `unavailable` placeholder. When contact
+details are hidden, nonmembers of any shul receive blank address, phone, email,
+website, and event locations, and search neither shows nor matches the address.
+Going private hides them unless the administrator chooses otherwise. Schedules
+sent to nonmembers never include reader email addresses. `backend/shulAccess.mjs`
+holds these rules.
+
 Guest registration requires a predefined title, first name, last name, and email.
 Hebrew name is optional; phone is not collected. Titles are shared between the
 form and backend in `interfaces/titles.mts`. Guests can be assigned as readers but
