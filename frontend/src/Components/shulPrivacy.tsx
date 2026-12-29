@@ -1,20 +1,44 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { decideJoinRequest, getJoinRequests, updateShulPrivacy } from '../api.ts';
-import type { JoinRequest, Shul, ShulUser } from '../api.ts';
+import type { GuestAccess, JoinRequest, Shul, ShulUser } from '../api.ts';
+
+const guestAccessOptions: { value: GuestAccess; label: string; description: string }[] = [
+    { value: 'none', label: 'No guests', description: 'Only approved members can see your shul.' },
+    { value: 'view', label: 'View only', description: 'Guests can see your shul page, events, and schedule.' },
+    { value: 'register', label: 'View and register', description: 'Guests can also register for open aliyot.' },
+];
+const guestAccessLabel = (value: GuestAccess) => guestAccessOptions.find(option => option.value === value)?.label;
 
 export function ShulPrivacy({ shul, onSaved, children }: { shul: Shul; onSaved: (shul: Shul) => void; children?: ReactNode }) {
     const [isPrivate, setIsPrivate] = useState(shul.isPrivate);
     const [saving, setSaving] = useState(false);
     const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
-    const changed = isPrivate !== shul.isPrivate;
+    const [guestAccess, setGuestAccess] = useState(shul.guestAccess);
+    const [contactVisible, setContactVisible] = useState(shul.guestContactVisible);
+    const guestsAllowed = !isPrivate || guestAccess !== 'none';
+    const changes: string[] = [];
+    if (isPrivate !== shul.isPrivate) changes.push(`Private shul: ${shul.isPrivate ? 'On' : 'Off'} → ${isPrivate ? 'On' : 'Off'}`);
+    if (guestAccess !== shul.guestAccess) changes.push(`Guest access: ${guestAccessLabel(shul.guestAccess)} → ${guestAccessLabel(guestAccess)}`);
+    if (contactVisible !== shul.guestContactVisible) changes.push(`Contact details for guests: ${shul.guestContactVisible ? 'Shown' : 'Hidden'} → ${contactVisible ? 'Shown' : 'Hidden'}`);
+    const changed = changes.length > 0;
+    const guestLink = `${window.location.origin}/shul?${new URLSearchParams({ shul: shul.id })}`;
+
+    function togglePrivate() {
+        const next = !isPrivate;
+        setIsPrivate(next);
+        // Going private hides contact details unless the administrator turns them back on.
+        setContactVisible(next && !shul.isPrivate ? false : shul.guestContactVisible);
+        if (!next) setGuestAccess(shul.guestAccess);
+        setFeedback(null);
+    }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (saving || !changed) return;
         setSaving(true); setFeedback(null);
         try {
-            onSaved(await updateShulPrivacy(shul.id, isPrivate));
+            onSaved(await updateShulPrivacy(shul.id, { isPrivate, guestAccess, guestContactVisible: contactVisible }));
             setFeedback({ error: false, text: 'Privacy settings saved.' });
         }
         catch (failure) { setFeedback({ error: true, text: failure instanceof Error ? failure.message : 'Unable to change your shul’s privacy.' }); }
@@ -29,22 +53,42 @@ export function ShulPrivacy({ shul, onSaved, children }: { shul: Shul; onSaved: 
             <fieldset className="settings-fieldset" disabled={saving}>
                 <legend className="visually-hidden">Privacy settings</legend>
                 <button type="button" className="donation-visibility-toggle" role="switch" aria-checked={isPrivate}
-                    aria-describedby="shul-privacy-description" onClick={() => { setIsPrivate(!isPrivate); setFeedback(null); }}>
+                    aria-describedby="shul-privacy-description" onClick={togglePrivate}>
                     <span className="donation-visibility-track" aria-hidden="true" />
                     <span>Private shul</span>
                 </button>
                 <p id="shul-privacy-description" className="shul-privacy-description">{isPrivate
                     ? "Your shul is hidden from Gabbai search results. New users must possess your shul's code and be approved by an administrator."
                     : "Your shul appears in Gabbai search results and new users can immediately connect their account to your shul."}</p>
+                {isPrivate && <fieldset className="shul-guest-access">
+                    <legend>Guest access</legend>
+                    {guestAccessOptions.map(option => <label key={option.value}>
+                        <input type="radio" name="guest-access" value={option.value} checked={guestAccess === option.value}
+                            onChange={() => { setGuestAccess(option.value); setFeedback(null); }} />
+                        <span><strong>{option.label}</strong>{option.description}</span>
+                    </label>)}
+                    {guestAccess !== 'none' && <p className="shul-privacy-description">Guests need your shul’s link or code, and anyone who has the link can share it. Assigned aliyot show as “Unavailable” instead of naming the reader.
+                        {shul.isPrivate && shul.guestAccess !== 'none' && <> Your guest link: <a href={guestLink}>{guestLink}</a></>}</p>}
+                </fieldset>}
+                {guestsAllowed && <>
+                    <button type="button" className="donation-visibility-toggle" role="switch" aria-checked={contactVisible}
+                        aria-describedby="shul-contact-description" onClick={() => { setContactVisible(!contactVisible); setFeedback(null); }}>
+                        <span className="donation-visibility-track" aria-hidden="true" />
+                        <span>Show address and contact details to guests</span>
+                    </button>
+                    <p id="shul-contact-description" className="shul-privacy-description">{contactVisible
+                        ? 'Anyone who can view your shul can see its address, phone, email, website, and event locations.'
+                        : 'Only members can see your shul’s address, phone, email, website, and event locations. Guests can still read event names and details, so leave addresses out of those.'}</p>
+                </>}
                 <div className="settings-form-footer">
                     <div className="change-log">
                         <h5>Section Change Log</h5>
-                        {changed ? <ul><li>Private shul: {shul.isPrivate ? 'On' : 'Off'} → {isPrivate ? 'On' : 'Off'}</li></ul> : 'Your changes will be summarized here.'}
+                        {changed ? <ul>{changes.map(change => <li key={change}>{change}</li>)}</ul> : 'Your changes will be summarized here.'}
                     </div>
                     <div className="settings-footer-actions">
                         <span>Changes take effect after saving.</span>
                         <div className="settings-footer-buttons">
-                            <button type="button" className="settings-reset-btn" disabled={!changed} onClick={() => { setIsPrivate(shul.isPrivate); setFeedback(null); }}>Reset changes</button>
+                            <button type="button" className="settings-reset-btn" disabled={!changed} onClick={() => { setIsPrivate(shul.isPrivate); setGuestAccess(shul.guestAccess); setContactVisible(shul.guestContactVisible); setFeedback(null); }}>Reset changes</button>
                             <button type="submit" className="submit-btn" disabled={!changed}>{saving ? 'Saving…' : 'Save Changes'}</button>
                         </div>
                         <div className="event-feedback" role={feedback?.error ? 'alert' : 'status'}>{feedback?.text}</div>

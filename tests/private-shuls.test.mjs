@@ -185,3 +185,77 @@ test('join and signup requests queue email through the API when email is availab
     assert.match(db.claimNotificationEmail(weekday).text, /New Comer/);
     assert.equal(db.claimNotificationEmail(weekday), null);
 });
+
+test('private shuls choose what guests can do without revealing readers, contact details, or the join code', async t => {
+    const { db, shul, admin, member, outsider } = community(t);
+    db.updateShul(shul.id, { phone: '555-0100', email: 'office@example.com', websiteUrl: 'https://hidden.example.com' });
+    db.createShulEvent(shul.id, admin.id, { name: 'Kiddush', date: '2030-01-05', time: '12:00', location: '1 Secret Street', registrationLink: '', details: '' });
+    const server = createApp(db, { development: false, preview: false }).listen(0, '127.0.0.1');
+    t.after(() => server.close()); await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const session = user => {
+        const token = createHash('sha256').update(`guest-${user.id}`).digest('hex');
+        db.createSession(user.id, createHash('sha256').update(token).digest('hex'), Date.now() + 3600000);
+        return `gabbai_session=${token}`;
+    };
+    const cookies = { admin: session(admin), member: session(member), outsider: session(outsider) };
+    const call = (path, { cookie, method = 'GET', body } = {}) => fetch(origin + path, { method,
+        headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const json = async (...args) => (await call(...args)).json();
+    const base = `/api/shuls/${shul.id}`;
+    const schedule = `/api/schedule?shul=${shul.id}`;
+    const setPrivacy = body => call(`${base}/privacy`, { method: 'PATCH', cookie: cookies.admin, body });
+
+    const readings = await json(schedule, { cookie: cookies.member });
+    const reading = readings.findLast(item => !item.locked && !item.lockedArr[0] && !item.lockedArr[1]);
+    const slot = { dateString: reading.dateString, desc: reading.desc };
+    const find = list => list.find(item => item.dateString === slot.dateString && item.desc === slot.desc);
+    assert.equal((await call(`${base}/readings/register`, { method: 'POST', cookie: cookies.member, body: { ...slot, aliyah: 1 } })).status, 201);
+    const guest = (aliyah, email) => ({ method: 'POST', body: { ...slot, aliyah, guest: { title: 'Mr.', firstName: 'Visiting', lastName: 'Guest', email } } });
+
+    // Public shuls keep reader names, but never send reader emails to nonmembers.
+    for (const cookie of [undefined, cookies.outsider]) {
+        const reader = find(await json(schedule, { cookie })).readers[0];
+        assert.equal(reader.firstName, 'Member'); assert.equal('email' in reader, false);
+    }
+    assert.equal(find(await json(schedule, { cookie: cookies.member })).readers[0].email, member.email);
+    assert.equal((await json(base)).address, 'Brooklyn');
+    assert.equal((await json('/api/shuls/search?q=brooklyn')).length, 1);
+    assert.equal((await setPrivacy({ isPrivate: false, guestContactVisible: false })).status, 200);
+    assert.deepEqual(await json('/api/shuls/search?q=brooklyn'), [], 'A hidden address cannot be found by searching for it');
+    assert.equal((await json('/api/shuls/search?q=hidden'))[0].address, '');
+    assert.equal((await json(base)).address, '');
+    await setPrivacy({ isPrivate: false, guestContactVisible: true });
+
+    const closed = await (await setPrivacy({ isPrivate: true })).json();
+    assert.equal(closed.guestAccess, 'none'); assert.equal(closed.guestContactVisible, false, 'Going private hides contact details');
+    assert.equal((await call(base)).status, 403);
+    assert.equal((await setPrivacy({ isPrivate: true, guestAccess: 'everything' })).status, 400);
+    assert.equal((await call(`${base}/privacy`, { method: 'PATCH', cookie: cookies.member, body: { isPrivate: true, guestAccess: 'view' } })).status, 403);
+
+    assert.equal((await setPrivacy({ isPrivate: true, guestAccess: 'view' })).status, 200);
+    assert.deepEqual(await json('/api/shuls/search?q=hidden'), [], 'Allowing guests does not list the shul');
+    for (const cookie of [undefined, cookies.outsider]) {
+        const profile = await json(base, { cookie });
+        assert.equal(profile.viewerAccess, 'view'); assert.equal(profile.contactHidden, true);
+        for (const field of ['address', 'phone', 'email', 'websiteUrl', 'code']) assert.equal(profile[field], '', field);
+        assert.equal((await json(`${base}/events`, { cookie }))[0].location, '');
+        const text = await (await call(schedule, { cookie })).text();
+        for (const secret of [member.id, member.email]) assert.equal(text.includes(secret), false);
+        const [taken, open] = find(JSON.parse(text)).readers;
+        assert.equal(taken.unavailable, true); assert.equal(taken.firstName, 'Unavailable'); assert.equal(open, null);
+        assert.equal((await call(`${base}/readings/register`, { cookie, ...guest(2, 'view@example.com') })).status, 403);
+        assert.ok((await call(`${base}/users`, { cookie })).status >= 401);
+    }
+    assert.equal((await json(base, { cookie: cookies.member })).address, 'Brooklyn');
+    assert.equal((await json(`${base}/events`, { cookie: cookies.member }))[0].location, '1 Secret Street');
+
+    await setPrivacy({ isPrivate: true, guestAccess: 'register', guestContactVisible: true });
+    const shown = await json(base);
+    assert.equal(shown.address, 'Brooklyn'); assert.equal(shown.code, '', 'The join code always stays hidden');
+    assert.equal((await call(`${base}/readings/register`, guest(2, 'visit@example.com'))).status, 201);
+    assert.equal((await call(`${base}/readings/register`, guest(1, 'visit@example.com'))).status, 409);
+    const visitor = db.getUserByEmail('visit@example.com');
+    await setPrivacy({ isPrivate: true, guestAccess: 'none' });
+    assert.equal((await call(base, { cookie: session(visitor) })).status, 403, 'Registering as a guest is not membership');
+});

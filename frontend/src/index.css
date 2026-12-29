@@ -7742,6 +7742,13 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 /* Private shuls: the setting, requests awaiting an administrator, and the requester's own list. */
 [aria-labelledby="shul-privacy-heading"] .donation-visibility-toggle { margin-top: 16px; }
 .shul-privacy-description { max-width: none; margin: 12px 0 0; color: var(--settings-muted); font: 400 14px/1.6 Fustat, sans-serif; }
+.shul-guest-access { display: grid; gap: 12px; min-width: 0; margin: 24px 0 0; padding: 0; border: 0; }
+.shul-guest-access legend { float: none; width: auto; margin: 0 0 12px; padding: 0; color: #f6f5f7; font: 600 15px/1.4 Fustat, sans-serif; }
+.shul-guest-access label { display: flex; align-items: flex-start; gap: 10px; color: var(--settings-muted); font: 400 14px/1.5 Fustat, sans-serif; cursor: pointer; }
+.shul-guest-access label strong { display: block; color: #f6f5f7; font-weight: 600; }
+.shul-guest-access input { margin-top: 4px; accent-color: #8bc8ff; }
+.shul-guest-access .shul-privacy-description { margin-top: 0; overflow-wrap: anywhere; }
+.shul-guest-access a { color: #8bc8ff; }
 .shul-privacy-error { margin: 12px 0 0; color: #f5b1b1; font-size: 14px; }
 .join-requests ul, .pending-joins ul { margin: 16px 0 0; padding: 0; list-style: none; }
 .join-requests li, .pending-joins li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 14px 0; border-top: 1px solid #504f52; }

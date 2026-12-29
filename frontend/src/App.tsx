@@ -216,7 +216,7 @@ function App() {
                   : sync.waiting && <p className="membership-notice" role="status">Your latest changes are saved on this browser and will finish syncing when Gabbai can be reached.</p>}
               {!loading && withoutShul && !privateShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
               {!loading && privateShul ? <PrivateShulPage signedIn={Boolean(user)} /> : !loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
-                <AliyahRegistration key={`${user?.id ?? 'guest'}:${shulId ?? ''}`} shulId={shulId} shulCode={shul?.code} shulName={shul?.name} shulPictureUrl={shul?.pictureUrl} shulAddress={shul?.address} torahServiceDay={shul?.torahServiceDay} torahServiceTime={shul?.torahServiceTime} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
+                <AliyahRegistration key={`${user?.id ?? 'guest'}:${shulId ?? ''}`} shulId={shulId} shulCode={shul?.code} shulName={shul?.name} shulPictureUrl={shul?.pictureUrl} shulAddress={shul?.address} torahServiceDay={shul?.torahServiceDay} torahServiceTime={shul?.torahServiceTime} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError || (shul?.viewerAccess === 'view' ? 'This shul only takes registrations from its members.' : null)} user={user} />
               ) : loading ? <LoadingSkeleton page variant={isBrowsePage ? 'browse' : isShulSelectorPage ? 'shuls' : isUserReadingsPage || isGuestReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
               : isGuestReadingsPage ? <GuestReadingsPage key={user?.id ?? "guest"} userId={user?.id} />
               : isBrowsePage ? <BrowseShulsPage key={user?.id ?? "guest"} userId={user?.id} />
@@ -255,7 +255,7 @@ function App() {
               : isSchedulePage ? <SchedulePage shulId={shulId} shulName={shul.name} readings={schedule}
                   shulPictureUrl={shul.pictureUrl} shulSettings={shul.settings}
                   loading={scheduleLoading} error={scheduleError}
-                  currentUserId={viewingOwnShul ? user?.id : undefined} onReadingCancelled={handleReadingCancelled}
+                  currentUserId={viewingOwnShul ? user?.id : undefined} viewOnly={shul.viewerAccess === 'view'} onReadingCancelled={handleReadingCancelled}
                   {...(!user ? { starredReadings: guestMemory.stars, starError: guestStarError,
                     onReadingStarred: async (target, starred) => {
                         const snapshot = starSnapshot(target);

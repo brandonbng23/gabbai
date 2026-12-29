@@ -151,6 +151,8 @@ export interface ShulSummary {
     name: string;
 }
 
+export type GuestAccess = 'none' | 'view' | 'register';
+
 export interface Shul extends ShulSummary, DonationDisplaySettings {
     scheduleCalendar?: {
         timezone: string;
@@ -160,6 +162,11 @@ export interface Shul extends ShulSummary, DonationDisplaySettings {
     };
     code: string;
     isPrivate: boolean;
+    guestAccess: GuestAccess;
+    guestContactVisible: boolean;
+    // Only sent to people who are not members.
+    viewerAccess?: 'view' | 'register';
+    contactHidden?: boolean;
     pictureUrl?: string;
     websiteUrl: string;
     donationUrl: string;
@@ -300,9 +307,9 @@ async function accessRequest(path: string, message: string, init: RequestInit): 
     return response;
 }
 
-export async function updateShulPrivacy(shulId: string, isPrivate: boolean): Promise<Shul> {
+export async function updateShulPrivacy(shulId: string, privacy: Pick<Shul, 'isPrivate' | 'guestAccess' | 'guestContactVisible'>): Promise<Shul> {
     return (await accessRequest(`/api/shuls/${encodeURIComponent(shulId)}/privacy`, 'Unable to change your shul’s privacy.',
-        { method: 'PATCH', body: JSON.stringify({ isPrivate }) })).json();
+        { method: 'PATCH', body: JSON.stringify(privacy) })).json();
 }
 
 export async function getJoinRequests(shulId: string, signal: AbortSignal): Promise<JoinRequest[]> {

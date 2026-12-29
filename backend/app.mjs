@@ -4,6 +4,7 @@ import { installMessaging } from './messages.mjs';
 import { createGmailMailer } from './gmail.mjs';
 import { installEventRoutes } from './events.mjs';
 import { installAnalyticsRoutes } from './analytics.mjs';
+import { eventsForViewer, scheduleForViewer, shulAccess, shulForViewer } from './shulAccess.mjs';
 import { createNotificationService, installNotificationRoutes } from './notifications.mjs';
 import { fileURLToPath } from "node:url";
 import { getAssignedReadingDetails, getGuestReadingDetails, getStarredReadingDetails, getSchedule, getReleasedShulSchedule } from "./schedule.mjs";
@@ -31,16 +32,22 @@ export function createApp(database, {
 
     app.use(express.json({ limit: '2mb' }));
     installAuthentication(app, database, { development, preview, fallbackUserId, clock: () => app.locals.scheduleClock() });
-    // Every route for a private shul is closed to people who are not its members.
+    // A private shul decides whether people who are not its members can view it, view it and register, or neither.
     const privateShulError = { privateShul: true, error: 'This shul is private. Only approved members can view it.' };
-    const canViewShul = (req, shul) => !shul?.isPrivate || Boolean(req.currentUserId && database.getUser(req.currentUserId, shul.id));
     app.use('/api/shuls/:id', (req, res, next) => {
         // Pictures use unguessable shul IDs and appear in members' lists and messages.
         if (req.method === 'GET' && req.path === '/picture') return next();
-        if (canViewShul(req, database.getShul(req.params.id))) return next();
+        const shul = database.getShul(req.params.id);
+        const access = shul && shulAccess(database, shul, req.currentUserId);
+        if (access === 'view' && !['GET', 'HEAD'].includes(req.method))
+            return res.set('Cache-Control', 'no-store').status(403).json({ error: 'This shul only takes registrations from its members.' });
+        if (access !== 'none') return next();
         return res.set('Cache-Control', 'no-store').status(403).json(privateShulError);
     });
-    installEventRoutes(app, database);
+    installEventRoutes(app, database, (req, events) => {
+        const shul = database.getShul(req.params.id);
+        return eventsForViewer(events, shul, shulAccess(database, shul, req.currentUserId));
+    });
     installAnalyticsRoutes(app, database);
     installMessaging(app, database);
     installNotificationRoutes(app, database, { emailEnabled: () => app.locals.mailer.enabled && !preview });
@@ -93,10 +100,10 @@ export function createApp(database, {
             return res.status(400).json({ error: 'Search with 2–100 characters.' });
         const terms = req.query.q.trim().toLocaleLowerCase().split(/\s+/);
         const matches = database.listShuls().filter(shul => {
-            const description = `${shul.name} ${shul.address}`.toLocaleLowerCase();
+            const description = `${shul.name} ${shul.guestContactVisible ? shul.address : ''}`.toLocaleLowerCase();
             return !shul.isPrivate && terms.every(term => description.includes(term));
         });
-        return res.json(matches.slice(0, 20).map(({ id, name, address, code }) => ({ id, name, address, code })));
+        return res.json(matches.slice(0, 20).map(({ id, name, address, code, guestContactVisible }) => ({ id, name, address: guestContactVisible ? address : '', code })));
     });
 
     app.get('/api/shuls/by-code/:code', (req, res, next) => {
@@ -114,7 +121,8 @@ export function createApp(database, {
         res.set('Cache-Control', 'no-store');
         const shul = app.locals.database.getShul(req.params.id);
         if (!shul) return res.status(404).json({ error: "Shul not found" });
-        return res.json({ ...shul, scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) });
+        return res.json({ ...shulForViewer(shul, shulAccess(database, shul, req.currentUserId)),
+            scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) });
     });
 
     app.post("/api/shuls/:id/readings/register", (req, res, next) => {
@@ -206,8 +214,9 @@ export function createApp(database, {
         };
     }
     app.patch('/api/shuls/:id/privacy', manageAccess(req => {
-        validateKeys(req.body, ['isPrivate'], 'shul privacy');
-        const shul = database.setShulPrivacy(req.params.id, req.currentUserId, req.body.isPrivate);
+        validateKeys(req.body, ['isPrivate', 'guestAccess', 'guestContactVisible'], 'shul privacy');
+        const { isPrivate, ...guests } = req.body;
+        const shul = database.setShulPrivacy(req.params.id, req.currentUserId, isPrivate, guests);
         return { ...shul, scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) };
     }));
     app.get('/api/shuls/:id/join-requests', manageAccess(req => database.listShulJoinRequests(req.params.id, req.currentUserId)));
@@ -552,7 +561,8 @@ export function createApp(database, {
             if (typeof shulId !== "string") return res.status(400).json({ error: "Invalid shul ID" });
             const shul = database.getShul(shulId);
             if (!shul) return res.status(404).json({ error: "Shul not found" });
-            if (!canViewShul(req, shul)) return res.status(403).json(privateShulError);
+            const access = shulAccess(database, shul, req.currentUserId);
+            if (access === 'none') return res.status(403).json(privateShulError);
             if (req.query.preview !== undefined && !['true', 'false'].includes(req.query.preview))
                 return res.status(400).json({ error: 'Invalid schedule preview.' });
             const privatePreview = req.query.preview === 'true';
@@ -560,7 +570,7 @@ export function createApp(database, {
             if (privatePreview && (!viewer || viewer.role !== 'admin' || viewer.shulId !== shulId))
                 return res.status(403).json({ error: 'Only this shul’s administrators can preview its next schedule.' });
             try {
-                return res.json(getReleasedShulSchedule(database, shulId, { year, preview: privatePreview, now: app.locals.scheduleClock() }));
+                return res.json(scheduleForViewer(getReleasedShulSchedule(database, shulId, { year, preview: privatePreview, now: app.locals.scheduleClock() }), shul, access));
             } catch (error) {
                 if (error.status) return res.status(error.status).json({ error: error.message });
                 throw error;

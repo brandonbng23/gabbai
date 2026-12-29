@@ -26,6 +26,8 @@ export interface Aliyah {
 
 export interface ReadingActions extends ReadingStarActions {
     currentUserId?: string;
+    // Some private shuls let guests look without registering.
+    viewOnly?: boolean;
     onReadingCancelled?: (dateString: string, desc: string, aliyah: number) => void;
 }
 
@@ -112,6 +114,8 @@ function Aliyah(props: Aliyah & ReadingActions & { shulId?: string; dateString: 
                                 )}
                             </div>
                         </div>
+                    ) : !props.locked && props.available && props.viewOnly ? (
+                        <div className="aliyah-availability">Open</div>
                     ) : !props.locked && props.available ? (
                         <button type="button" onClick={register}
                             aria-label={`Register for ${aliyahLabels[props.a - 1]} of ${props.desc}, ${props.dateString}`}>
@@ -193,6 +197,7 @@ export default function Parsha(props: ParshaObj & ReadingActions & { shulId?: st
                                 parshaId={props.id}
                                 shulId={props.shulId}
                                 currentUserId={props.currentUserId}
+                                viewOnly={props.viewOnly}
                                 onReadingCancelled={props.onReadingCancelled}
                                 starredReadings={props.starredReadings}
                                 onReadingStarred={props.onReadingStarred}
@@ -204,7 +209,7 @@ export default function Parsha(props: ParshaObj & ReadingActions & { shulId?: st
                                 note={props.aliyahNotes?.[index] ?? ''}
                                 locked={props.locked || props.lockedArr[index]}
                                 available={!props.locked && !props.readers[index]}
-                                reader={props.readers[index]}
+                                reader={props.readers[index]?.unavailable ? null : props.readers[index]}
                             />
                         ) : null
                     ))}

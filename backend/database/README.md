@@ -274,6 +274,17 @@ nonmembers, so guests cannot register. Only the shul picture stays reachable by
 its ID. Requests that are waiting when a shul becomes public remain until they are
 answered, withdrawn, or the person joins with the code.
 
+Version 39 adds `shuls.guest_access` (`none`, `view`, or `register`) and
+`shuls.guest_contact_visible`, both changed through the same privacy route. Guest
+access only applies to private shuls and starts at `none`; `view` rejects every
+write from nonmembers. Guests of a private shul never receive its join code or
+reader names: assigned aliyot carry an `unavailable` placeholder. When contact
+details are hidden, nonmembers of any shul receive blank address, phone, email,
+website, and event locations, and search neither shows nor matches the address.
+Going private hides them unless the administrator chooses otherwise. Schedules
+sent to nonmembers never include reader email addresses. `backend/shulAccess.mjs`
+holds these rules.
+
 Guest registration requires a predefined title, first name, last name, and email.
 Hebrew name is optional; phone is not collected. Titles are shared between the
 form and backend in `interfaces/titles.mts`. Guests can be assigned as readers but

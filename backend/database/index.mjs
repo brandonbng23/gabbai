@@ -90,6 +90,7 @@ function decodeShul(row) {
         donationHeadline: row.donation_headline, donationMessage: row.donation_message,
         donationHighlightEnabled: Boolean(row.donation_highlight_enabled), donationBannerEnabled: Boolean(row.donation_banner_enabled),
         email: row.email, phone: row.phone, address: row.address, isPrivate: Boolean(row.is_private),
+        guestAccess: row.guest_access, guestContactVisible: Boolean(row.guest_contact_visible),
         torahServiceDay: row.torah_service_day, torahServiceTime: row.torah_service_time,
         ...(row.picture_version ? { pictureUrl: pictureUrl('shuls', row.id, row.picture_version) } : {}),
         settings: JSON.parse(row.settings_json), createdAt: row.created_at, updatedAt: row.updated_at };
@@ -129,7 +130,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = OFF');
         transaction(() => {
             const version = db.prepare('SELECT max(version) AS version FROM schema_migrations').get().version ?? 0;
-            if (version > 38) throw new Error('Database schema is newer than this application');
+            if (version > 39) throw new Error('Database schema is newer than this application');
             if (version < 1) {
                 db.exec(readFileSync(new URL('./migrations/001_profiles.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(1);
@@ -300,6 +301,15 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     db.exec('ALTER TABLE shuls ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0 CHECK (is_private IN (0, 1))');
                 db.exec(readFileSync(new URL('./migrations/038_private_shuls.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(38);
+            }
+            if (version < 39) {
+                const columns = db.prepare('PRAGMA table_info(shuls)').all().map(column => column.name);
+                if (!columns.includes('guest_access'))
+                    db.exec("ALTER TABLE shuls ADD COLUMN guest_access TEXT NOT NULL DEFAULT 'none' CHECK (guest_access IN ('none', 'view', 'register'))");
+                if (!columns.includes('guest_contact_visible'))
+                    db.exec('ALTER TABLE shuls ADD COLUMN guest_contact_visible INTEGER NOT NULL DEFAULT 1 CHECK (guest_contact_visible IN (0, 1))');
+                db.exec(readFileSync(new URL('./migrations/039_guest_access.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(39);
             }
         });
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = ON');
@@ -708,11 +718,15 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 return selectMembership(user.id, target.id);
             });
         },
-        setShulPrivacy(shulId, actorId, isPrivate) {
+        setShulPrivacy(shulId, actorId, isPrivate, { guestAccess, guestContactVisible } = {}) {
             if (typeof isPrivate !== 'boolean') throw new TypeError('Choose private or public.');
+            if (guestAccess !== undefined && !['none', 'view', 'register'].includes(guestAccess)) throw new TypeError('Choose what guests can do.');
+            if (guestContactVisible !== undefined && typeof guestContactVisible !== 'boolean') throw new TypeError('Choose whether guests can see your contact details.');
             return transaction(() => {
-                requireShulAdmin(actorId, shulId);
-                db.prepare("UPDATE shuls SET is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(Number(isPrivate), shulId);
+                const current = requireShulAdmin(actorId, shulId);
+                // Going private hides contact details unless the administrator chooses otherwise.
+                const contactVisible = guestContactVisible ?? (isPrivate && !current.isPrivate ? false : current.guestContactVisible);
+                db.prepare("UPDATE shuls SET is_private = ?, guest_access = ?, guest_contact_visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(Number(isPrivate), guestAccess ?? current.guestAccess, Number(contactVisible), shulId);
                 return getShul(shulId);
             });
         },
