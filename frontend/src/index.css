@@ -5185,7 +5185,13 @@ body:has(.content-window-with-sidebar, .content-window-schedule, .shul-selector-
 .navbar-account-dropdown > a, .navbar-account-dropdown > button { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-soft); font: inherit; font-size: 13px; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .navbar-account-dropdown > a:hover, .navbar-account-dropdown > button:hover:enabled { color: var(--text-accent); background: var(--tint-accent-medium); }
 .navbar-account-dropdown > button:disabled { opacity: .6; cursor: default; }
-.navbar-account-dropdown > button { margin-top: 4px; border-top: 1px solid var(--border-default); border-radius: 0 0 6px 6px; }
+.navbar-account-dropdown > button, .navbar-account-dropdown > .navbar-signin-link { margin-top: 4px; border-top: 1px solid var(--border-default); border-radius: 0 0 6px 6px; }
+.navbar-account-skeleton { --skeleton-base: #38393d; --skeleton-shine: #4b4d52; display: inline-flex; padding: 3px; }
+.navbar-account-skeleton > .skeleton-block { height: 32px; border-radius: 50%; }
+.sidebar-link-skeleton { --skeleton-base: light-dark(#c3def6, #38393d); --skeleton-shine: light-dark(#b0d3f2, #4b4d52); }
+.sidebar-link-skeleton .sidebar-text { flex: 1; }
+.sidebar-link-skeleton > .sidebar-icon { flex-shrink: 0; height: 31px; }
+.sidebar-link.sidebar-link-skeleton:hover { background: transparent; }
 .navbar-auth-error { display: block; padding: 8px 12px; color: var(--text-danger); font-size: 12px; }
 .connect-shul-dialog { width: min(520px, calc(100% - 32px)); }
 .connect-shul-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -7720,8 +7726,7 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .guest-memory-preference label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-soft); }
 .guest-memory-preference input { accent-color: #8bc8ff; }
 .registration-page .guest-memory-preference p { margin: 10px 0 0; font-size: 12px; }
-:is(.guest-memory-preference, .guest-schedule-memory, .guest-memory-controls, .guest-memory-page) a { color: var(--text-accent); }
-.guest-schedule-memory { margin: 0 0 16px; color: var(--text-secondary); font-size: 13px; }
+:is(.guest-memory-preference, .guest-memory-controls, .guest-memory-page) a { color: var(--text-accent); }
 .guest-memory-page .account-page-header p { color: var(--text-secondary); margin: 6px 0 0; font-size: 14px; }
 .guest-memory-page .reading-card-body > p { color: var(--text-secondary); font-size: 14px; }
 .guest-memory-page .reading-card-shul-name { display: block; text-decoration: none; }

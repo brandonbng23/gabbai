@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getAccessibility, setAccessibility } from '../accessibility.ts';
+import { setTheme, useTheme } from '../theme.ts';
 import type { AccessibilitySettings as Settings, TextSize } from '../accessibility.ts';
 
 const textSizes: { value: TextSize; label: string }[] = [
@@ -14,6 +15,7 @@ const switches: { key: 'highContrast' | 'reduceMotion'; label: string; descripti
 
 export function AccessibilitySettings() {
     const [settings, setSettings] = useState(getAccessibility);
+    const isLight = useTheme() === 'light';
     const [notSaved, setNotSaved] = useState(false);
 
     function change(update: Partial<Settings>) {
@@ -37,6 +39,14 @@ export function AccessibilitySettings() {
                 {size.label}
             </label>)}
         </fieldset>
+        <div className="accessibility-option">
+            <button type="button" className="donation-visibility-toggle" role="switch" aria-checked={isLight}
+                aria-describedby="accessibility-light-mode" onClick={() => setTheme(isLight ? 'dark' : 'light')}>
+                <span className="donation-visibility-track" aria-hidden="true" />
+                <span>Light mode</span>
+            </button>
+            <p id="accessibility-light-mode">Uses dark text on a light background.</p>
+        </div>
         {switches.map(({ key, label, description }) => <div key={key} className="accessibility-option">
             <button type="button" className="donation-visibility-toggle" role="switch" aria-checked={settings[key]}
                 aria-describedby={`accessibility-${key}`} onClick={() => change({ [key]: !settings[key] })}>

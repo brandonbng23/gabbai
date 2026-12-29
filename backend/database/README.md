@@ -65,10 +65,10 @@ Anonymous guest memory uses the versioned `gabbai.guest.v1` localStorage key.
 It remembers guest form details (with an opt-out), confirmation-email preference,
 up to 200 successful registration confirmations, up to 200 local stars, and the
 12 most recently browsed shuls. `/guest-readings` exposes these confirmations
-and stars without an account, with search, date filters, per-item forgetting,
-and a clear-memory control. The same page shows the saved form details and recent
-shuls with their own Forget controls, and edits the remember-details and
-confirmation-email preferences. Guests' reading filter and search are restored on
+and stars without an account, with search, date filters, and per-item forgetting.
+`/guest-preferences` shows the saved form details and recent shuls with their own
+Forget controls, edits the remember-details and confirmation-email preferences,
+and has the clear-memory control and accessibility settings. Guests' reading filter and search are restored on
 return. A recent shul is dropped automatically when its page returns 404. Data is local to the browser, visible to anyone
 using it, and updates across tabs. It does not store credentials, authenticate
 the visitor, or authorize cancellation. Forgetting a record never cancels a
@@ -99,7 +99,7 @@ different account is signed in, so a shared browser cannot apply one person's
 changes to another. Registrations, cancellations, sent messages, profiles, roles,
 and shul settings still wait for the server's answer.
 
-My Preferences supports editing the current user's title, first and last name,
+Preferences supports editing the current user's title, first and last name,
 Hebrew name, email, and phone through `PATCH /api/me`. The endpoint uses the
 current identity, validates a partial profile update, and rejects changes to
 IDs, role, membership, or stored preferences. Duplicate emails return a conflict
@@ -115,7 +115,7 @@ Registration requires a predefined title, first/last name, email, a 12–128 cha
 password, and a four-letter shul code. Hebrew name and phone are optional. New
 accounts always become members of the code's shul, including `DEMO` when seeded.
 Existing profiles cannot be claimed just by supplying their email. Existing seeded
-users can open My Preferences → Sign-in & Security under their trusted development
+users can open Preferences → Sign-in & Security under their trusted development
 identity and set a password for their own account. Public email verification,
 password-recovery email, and guest-to-member account claiming are not implemented.
 
@@ -498,7 +498,7 @@ PNG stored in SQLite, alongside a version used to refresh browser caches.
 Pictures are included in the same database backup and persistence lifecycle as
 profiles; no separate uploads directory is needed.
 
-My Preferences uploads to `PUT /api/me/picture`; shul administrators upload to
+Preferences uploads to `PUT /api/me/picture`; shul administrators upload to
 `PUT /api/shuls/:id/picture`. Both accept PNG bytes up to 1 MB and dimensions up
 to 1024 × 1024. `DELETE` on those endpoints removes the current picture. User
 uploads always target the current identity, and shul uploads require an admin

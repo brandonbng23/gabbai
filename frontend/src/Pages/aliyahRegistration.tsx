@@ -309,7 +309,7 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
                                             hebrewName: String(values.get('hebrewNameRegister') ?? ''), email: String(values.get('emailRegister') ?? '') } : undefined }), undefined, user?.id))
                                         setMemoryNotice('This browser could not update your remembered details.');
                                 }} />Remember my details on this browser</label>
-                                <p>Reading confirmations are saved here on this browser. Anyone using this browser can see them. <a href={user ? '/userSettings#local-memory' : '/guest-readings#local-memory'}>Manage local memory</a></p>
+                                <p>Reading confirmations are saved here on this browser. Anyone using this browser can see them. <a href={user ? '/userSettings#local-memory' : '/guest-preferences#local-memory'}>Manage local memory</a></p>
                                 {memoryNotice && <p role="status">{memoryNotice}</p>}
                             </div>
                         </section>}

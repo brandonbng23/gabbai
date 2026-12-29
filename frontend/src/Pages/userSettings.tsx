@@ -94,7 +94,7 @@ export function UserSettings({ user, shul, onSaved, onReadingCancelled }: {
             <header className="account-page-header">
                 <div>
                     <span className="section-eyebrow">PROFILE MANAGEMENT</span>
-                    <h1>My Preferences</h1>
+                    <h1>Preferences</h1>
                     <p>Manage your profile and personal preferences.</p>
                 </div>
             </header>

@@ -2,6 +2,7 @@ import { settleChanges } from '../localFirst.ts';
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../api.js";
 import { ProfilePicture } from "./profilePicture";
+import { AccountSkeleton } from "./loadingSkeleton.tsx";
 import { ThemeToggle } from "./themeToggle.tsx";
 
 function Navbar({ user, loading, selectedShulId }: { user: User | null; loading: boolean; selectedShulId?: string }): React.JSX.Element {
@@ -85,16 +86,16 @@ function Navbar({ user, loading, selectedShulId }: { user: User | null; loading:
                             </button>
                             {error && <span className="navbar-auth-error" role="alert">{error}</span>}
                         </div>}
-                    </> : <>
-                        {/* Until loading ends, a missing user may still turn out to be signed in. */}
-                        <button ref={accountButton} type="button" className="navbar-account-toggle account" disabled={loading}
+                    </> : loading ? <AccountSkeleton /> /* A missing user may still turn out to be signed in. */ : <>
+                        <button ref={accountButton} type="button" className="navbar-account-toggle account"
                             title="Guest menu" aria-label="Guest menu" aria-expanded={accountOpen} aria-controls={accountMenuId}
                             onClick={() => setAccountOpen(open => !open)}>
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M463 448.2C440.9 409.8 399.4 384 352 384L288 384C240.6 384 199.1 409.8 177 448.2C212.2 487.4 263.2 512 320 512C376.8 512 427.8 487.3 463 448.2zM64 320C64 178.6 178.6 64 320 64C461.4 64 576 178.6 576 320C576 461.4 461.4 576 320 576C178.6 576 64 461.4 64 320zM320 336C359.8 336 392 303.8 392 264C392 224.2 359.8 192 320 192C280.2 192 248 224.2 248 264C248 303.8 280.2 336 320 336z"/></svg>
                         </button>
                         {accountOpen && <div id={accountMenuId} className="navbar-account-dropdown" aria-label="Guest menu">
                             <ThemeToggle />
-                            <a href={signinUrl}>Sign in</a>
+                            <a href="/guest-preferences">My preferences</a>
+                            <a className="navbar-signin-link" href={signinUrl}>Sign in</a>
                         </div>}
                     </>}
                 </div>

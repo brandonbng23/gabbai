@@ -17,7 +17,7 @@ test('anonymous guests can find shuls and read their schedules and pages without
         assert.equal(response.headers.get('set-cookie'), null, 'Browsing must not establish an account session');
         return response;
     };
-    for (const path of ['/browse', '/browse/', '/guest-readings', '/guest-readings/', `/schedule?shul=${shul.id}`, `/shul?shul=${shul.id}`]) {
+    for (const path of ['/browse', '/browse/', '/guest-readings', '/guest-readings/', '/guest-preferences', '/guest-preferences/', `/schedule?shul=${shul.id}`, `/shul?shul=${shul.id}`]) {
         const response = await get(path);
         assert.equal(response.status, 200, path);
         assert.match(response.headers.get('content-type'), /text\/html/);

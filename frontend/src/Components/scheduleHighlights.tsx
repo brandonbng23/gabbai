@@ -58,7 +58,7 @@ export function ScheduleHighlights({ readings, saved, events, eventsLoading, eve
     }
     const prompt = signedIn ? <li key="add-parsha"><a className="highlight-parsha-card highlight-prompt" href="/userSettings#significant-parshiyot-heading">
         <strong className="highlight-card-name">{highlights.length ? 'Add significant parshiyot' : 'Which parshiyot are special to you?'}</strong>
-        <span>Add your b’nai mitzvah parsha or a meaningful date in My Preferences.</span>
+        <span>Add your b’nai mitzvah parsha or a meaningful date in Preferences.</span>
         <span className="highlight-occasion">Add a parsha →</span>
     </a></li> : undefined;
     const firstRow = highlights.slice(0, firstRowCount).map(card);

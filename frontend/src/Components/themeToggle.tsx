@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
-import { getTheme, setTheme } from '../theme.ts';
+import React from 'react';
+import { setTheme, useTheme } from '../theme.ts';
 
 /** Switches light mode on and off, as a labelled row inside the account menu. */
 export function ThemeToggle(): React.JSX.Element {
-    const [theme, setCurrentTheme] = useState(getTheme);
+    const theme = useTheme();
     const isLight = theme === 'light';
     const label = isLight ? 'Dark mode' : 'Light mode';
 
     function toggle(): void {
-        const nextTheme = isLight ? 'dark' : 'light';
-        setTheme(nextTheme);
-        setCurrentTheme(nextTheme);
+        setTheme(isLight ? 'dark' : 'light');
     }
 
     return (

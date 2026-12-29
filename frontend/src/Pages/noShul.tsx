@@ -100,7 +100,7 @@ export function NoShul({ user }: { user: User }) {
                     <div className="no-shul-account-access">
                         <h3>Take Control of Your Account</h3>
                         <p>Manage your profile, personal preferences, and sign-in security. Your saved readings and messages remain available while the shuls that own them still exist.</p>
-                        <div className="no-shul-account-links"><a href="/userSettings">My Preferences</a><a href="/userReadings">My Readings</a><a href="/messages">My Messages</a></div>
+                        <div className="no-shul-account-links"><a href="/userSettings">Preferences</a><a href="/userReadings">My Readings</a><a href="/messages">My Messages</a></div>
                         <p>Joining a shul enables its schedule and member actions. Shul administration requires an administrator role.</p>
                     </div>
                 </section>
