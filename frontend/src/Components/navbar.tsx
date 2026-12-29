@@ -75,11 +75,11 @@ function Navbar({ user, selectedShulId }: { user: User | null; selectedShulId?: 
                             <ProfilePicture src={user.pictureUrl} name={`${user.firstName} ${user.lastName}`} small />
                         </button>
                         {accountOpen && <div id={accountMenuId} className="navbar-account-dropdown" aria-label="My account">
+                            <ThemeToggle inMenu />
                             {user.shulId ? <a href={`/userView?${new URLSearchParams({ user: user.id })}`}>View profile</a>
                                 : <a href="/schedule">Join or Start a Shul</a>}
                             <a href="/userReadings">My readings</a>
                             <a href="/userSettings">Edit profile</a>
-                            <ThemeToggle inMenu />
                             <button type="button" disabled={signingOut} onClick={() => { void signout(); }}>
                                 {signingOut ? 'Signing out…' : 'Sign out'}
                             </button>

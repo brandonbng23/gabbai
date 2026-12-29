@@ -7750,7 +7750,10 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .guest-recent-shuls p { margin: 0; padding: 0; color: var(--text-secondary); font-size: 13px; }
 .guest-recent-shuls ul { display: grid; gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
 .guest-recent-shuls li a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 12px 16px; border: 1px solid var(--border-default); border-radius: 9px; color: var(--text-primary); text-decoration: none; background: var(--surface-card); }
-.guest-recent-shuls li span { flex: 0 0 auto; color: var(--text-accent); font-size: 12px; }
+.guest-recent-shul-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.guest-recent-shul-identity > span { display: flex; }
+.guest-recent-shul-identity .profile-picture { border-radius: 8px; }
+.guest-recent-shul-action { flex: 0 0 auto; color: var(--text-accent); font-size: 12px; }
 .guest-memory-readings-link { display: block; padding: 12px; text-align: center; color: var(--text-accent); font-size: 14px; }
 
 /* Private shuls: the setting, requests awaiting an administrator, and the requester's own list. */

@@ -57,7 +57,13 @@ export default function BrowseShulsPage({ userId }: { userId?: string }) {
         <section className="guest-recent-shuls" aria-labelledby="recent-shuls-heading">
             {memory.shuls.length > 0 && <><h2 id="recent-shuls-heading">Recent Shuls</h2>
                 <p>Remembered on this browser.</p>
-                <ul>{memory.shuls.map(item => <li key={item.id}><a href={scheduleHref(item.id)}>{item.name}<span>View Schedule →</span></a>
+                <ul>{memory.shuls.map(item => <li key={item.id}><a href={scheduleHref(item.id)}>
+                    <span className="guest-recent-shul-identity">
+                        {/* Without a version, this address always serves the shul's current picture. */}
+                        <span aria-hidden="true"><ProfilePicture src={`/api/shuls/${encodeURIComponent(item.id)}/picture`} name={item.name} square small /></span>
+                        {item.name}
+                    </span>
+                    <span className="guest-recent-shul-action">View Schedule →</span></a>
                     <button type="button" className="guest-memory-forget" aria-label={`Forget ${item.name}`} onClick={() => {
                         if (!forgetShul(item.id, undefined, userId)) setError('This browser could not forget that shul.');
                     }}>Forget</button></li>)}</ul></>}
