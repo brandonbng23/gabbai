@@ -36,7 +36,7 @@ export function installAuthentication(app, database, { development, preview, fal
                 return res.status(403).json({ error: 'This request must come from Gabbai.' });
             // Keep sessions usable for viewing, but enforce the current freeze state on every write.
             if (req.currentUserId && database.getUser(req.currentUserId)?.frozen
-                && !['/auth/signin', '/auth/signout', '/auth/demo'].includes(req.path.replace(/\/$/, ''))) {
+                && !['/auth/signin', '/auth/signout', '/auth/demo', '/auth/switch-shul'].includes(req.path.replace(/\/$/, ''))) {
                 return res.status(403).json({ error: 'Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.' });
             }
         }
@@ -163,6 +163,22 @@ export function installAuthentication(app, database, { development, preview, fal
         try {
             validateKeys(req.body, ['shulCode'], 'shul membership');
             return res.json(sessionUser(database.joinShul(req.sessionUserId, req.body.shulCode)));
+        } catch (error) { return failure(error, res, next); }
+    });
+
+    app.get('/api/me/shuls', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to view your shuls.' });
+        const user = database.getUser(req.sessionUserId);
+        return res.json({ activeShulId: user.shulId, memberships: database.listMemberships(user.id) });
+    });
+
+    app.post('/api/auth/switch-shul', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to switch shuls.' });
+        try {
+            validateKeys(req.body, ['shulId'], 'shul selection');
+            return res.json(sessionUser(database.switchShul(req.sessionUserId, req.body.shulId)));
         } catch (error) { return failure(error, res, next); }
     });
 

@@ -1,6 +1,7 @@
 import type { DonationDisplaySettings } from '../../interfaces/donation.mts';
 import type { UserTitle } from '../../interfaces/titles.mts';
 import type { User, ShulUser } from '../../interfaces/user.mts';
+import type { ShulMembership } from '../../interfaces/user.mts';
 import type { Yontifs } from '../../interfaces/yontifs.mts';
 import type { ParshaObj } from './Components/parsha.tsx';
 
@@ -321,6 +322,22 @@ export async function getCurrentUser(signal: AbortSignal): Promise<User | null> 
     const response = await fetch('/api/me?session=required', { signal, cache: 'no-store' });
     if (response.status === 401) return null;
     if (!response.ok) throw new Error('Unable to load your profile. Please try again.');
+    return response.json();
+}
+
+export async function getConnectedShuls(signal: AbortSignal): Promise<{ activeShulId: string | null; memberships: ShulMembership[] }> {
+    const response = await fetch('/api/me/shuls', { signal, cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load your connected shuls.');
+    return response.json();
+}
+
+export async function switchShul(shulId: string): Promise<User> {
+    const response = await fetch('/api/auth/switch-shul', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shulId }) });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || 'Unable to switch shuls.');
+    }
     return response.json();
 }
 

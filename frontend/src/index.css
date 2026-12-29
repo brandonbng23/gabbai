@@ -5170,6 +5170,25 @@ body:has(.content-window-with-sidebar, .content-window-schedule) .footer-link:fo
 .navbar-account-dropdown > button:disabled { opacity: .6; cursor: default; }
 .navbar-account-dropdown > button { margin-top: 4px; border-top: 1px solid #504f52; border-radius: 0 0 6px 6px; }
 .navbar-auth-error { display: block; padding: 8px 12px; color: #f5b1b1; font-size: 12px; }
+.navbar-shul-switcher { position: relative; margin-inline: auto 16px; min-width: 0; max-width: min(280px, 35vw); }
+.navbar-shul-switcher + .navbar-account-actions { margin-left: 0 !important; }
+.navbar-shul-switcher select { width: 100%; min-height: 40px; padding: 8px 28px 8px 12px; border: 1px solid #646167; border-radius: 9px; background: #302f30; color: #f6f5f7; font: 500 14px Fustat, sans-serif; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; }
+.navbar-shul-switcher select:focus-visible { outline: 2px solid #8bc8ff; outline-offset: 3px; }
+.navbar-shul-switcher select:disabled { opacity: .6; cursor: wait; }
+.shul-switcher-error { position: absolute; top: calc(100% + 8px); right: 0; z-index: 400; width: 260px; max-width: 70vw; padding: 12px; border: 1px solid #f5b1b155; border-radius: 9px; background: #302f30; color: #f5b1b1; font-size: 13px; }
+.shul-switcher-error button { border: 0; background: transparent; color: #8bc8ff; font: inherit; cursor: pointer; }
+.connect-shul-dialog { width: min(520px, calc(100% - 32px)); }
+.connect-shul-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.connect-shul-dialog .auth-code-slots { justify-content: flex-start; }
+.connect-shul-dialog h3 { margin: 20px 0 10px; font-size: 20px; }
+.connect-shul-dialog .connect-shul-error { margin-top: 16px; color: #f5b1b1; }
+.confirmation-dialog-actions .connect-shul-confirm { border-color: #8bc8ff; background: #8bc8ff; color: #1a2a3e; }
+.confirmation-dialog-actions .connect-shul-confirm:hover { background: #b9dfff; }
+.connect-shul-dialog button:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 620px) {
+    .navbar-shul-switcher { margin-inline: auto 8px; max-width: min(180px, 38vw); }
+    .navbar-shul-switcher select { font-size: 12px; padding-inline: 8px 20px; }
+}
 @media (max-width: 540px) {
     .auth-pair, .auth-name-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

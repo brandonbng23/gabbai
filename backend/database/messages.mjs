@@ -43,7 +43,7 @@ export function createMessagingRepository(db, { transaction, getUser, getShul })
             || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length)
             throw new TypeError('Provide 1–1000 distinct recipient user IDs.');
         for (const id of ids) {
-            const recipient = getUser(id);
+            const recipient = getUser(id, shulId);
             if (!recipient || recipient.shulId !== shulId || !['member', 'admin'].includes(recipient.role))
                 throw new TypeError('Choose members or administrators from this shul.');
         }
@@ -54,7 +54,7 @@ export function createMessagingRepository(db, { transaction, getUser, getShul })
         if (row.sender_type === 'shul') {
             sender = { ...getShul(row.shul_id), type: 'shul' };
         } else if (row.sender_type === 'user') {
-            const { id, firstName, lastName, email, role, title, pictureUrl, assignedReadings } = getUser(row.sender_user_id);
+            const { id, firstName, lastName, email, role, title, pictureUrl, assignedReadings } = getUser(row.sender_user_id, row.shul_id) ?? getUser(row.sender_user_id);
             sender = { type: 'user', id, firstName, lastName, email, role, title, assignedReadings,
                 name: `${firstName} ${lastName}`, ...(pictureUrl ? { pictureUrl } : {}) };
         }

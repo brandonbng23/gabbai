@@ -16,6 +16,15 @@ export interface StarredReading extends UserReading {
     shulName: string;
 }
 
+export interface ShulMembership {
+    shulId: string;
+    shulName: string;
+    code: string;
+    role: 'member' | 'admin' | 'guest';
+    frozen: boolean;
+    pictureUrl?: string;
+}
+
 export interface User {
     id: string;
     shulId: string | null;

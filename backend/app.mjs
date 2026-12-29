@@ -190,7 +190,7 @@ export function createApp(database, {
         if (!actor) return res.status(401).json({ error: 'Sign in to edit shul users.' });
         if (actor.role !== 'admin' || actor.shulId !== req.params.id)
             return res.status(403).json({ error: 'Only this shul’s administrators can edit its users.' });
-        const target = database.getUser(req.params.userId);
+        const target = database.getUser(req.params.userId, req.params.id);
         if (!target || target.shulId !== req.params.id) return res.status(404).json({ error: 'User not found.' });
         if (target.role === 'admin') return res.status(403).json({ error: 'Administrators edit their own profile in My Preferences.' });
         const { title, firstName, lastName, hebrewName, email, phone } = target;
@@ -337,7 +337,7 @@ export function createApp(database, {
                     return res.status(400).json({ error: 'Choose an aliyah for the note.' });
                 }
                 if ('readerId' in change && change.readerId !== null) {
-                    const reader = typeof change.readerId === 'string' ? app.locals.database.getUser(change.readerId) : null;
+                    const reader = typeof change.readerId === 'string' ? app.locals.database.getUser(change.readerId, req.params.id) : null;
                     if (!reader || reader.shulId !== req.params.id) return res.status(400).json({ error: "Choose a user from this shul" });
                 }
                 affected.add(key);
@@ -364,7 +364,7 @@ export function createApp(database, {
         if (!['member', 'admin'].includes(viewer.role))
             return res.status(403).json({ error: 'Only members and administrators can view user profiles.' });
         if (!viewer.shulId) return res.status(403).json({ error: 'Join a shul to view its user profiles.' });
-        const target = database.getUser(req.params.id);
+        const target = database.getUser(req.params.id, viewer.shulId);
         if (!target || target.shulId !== viewer.shulId)
             return res.status(404).json({ error: 'User not found.' });
         const { id, firstName, lastName, hebrewName, title, pictureUrl, role } = target;

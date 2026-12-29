@@ -3,7 +3,7 @@ import { LoadingSkeleton } from './loadingSkeleton.tsx';
 
 type ShulMatch = { id: string; name: string; address: string; code: string };
 
-export function ShulCodeField() {
+export function ShulCodeField({ idPrefix = 'auth' }: { idPrefix?: string } = {}) {
     const [letters, setLetters] = useState(['', '', '', '']);
     const inputs = useRef<(HTMLInputElement | null)[]>([]);
     const searchToggle = useRef<HTMLButtonElement>(null);
@@ -44,16 +44,16 @@ export function ShulCodeField() {
         inputs.current[Math.min(start + code.length, 3)]?.focus();
     }
 
-    return <div className="auth-field auth-code-field" role="group" aria-labelledby="auth-code-label" aria-describedby="auth-code-hint">
-        <label id="auth-code-label" htmlFor="auth-shulCode">Shul code</label>
+    return <div className="auth-field auth-code-field" role="group" aria-labelledby={`${idPrefix}-code-label`} aria-describedby={`${idPrefix}-code-hint`}>
+        <label id={`${idPrefix}-code-label`} htmlFor={`${idPrefix}-shulCode`}>Shul code</label>
         <div className="auth-code-slots">
             {letters.map((letter, index) => <input key={index}
                 ref={input => { inputs.current[index] = input; }}
-                id={index === 0 ? 'auth-shulCode' : `auth-shulCode-${index + 1}`}
+                id={index === 0 ? `${idPrefix}-shulCode` : `${idPrefix}-shulCode-${index + 1}`}
                 className={`auth-code-letter${letter ? ' auth-code-letter-filled' : ''}`} value={letter} type="text" inputMode="text"
                 required pattern="[A-Z]" maxLength={4} autoCapitalize="characters" autoComplete="off" spellCheck={false}
                 data-1p-ignore="true" data-lpignore="true" data-bwignore="true"
-                aria-label={`Shul code, letter ${index + 1} of 4`} aria-describedby="auth-code-hint"
+                aria-label={`Shul code, letter ${index + 1} of 4`} aria-describedby={`${idPrefix}-code-hint`}
                 onFocus={event => event.currentTarget.select()}
                 onChange={event => {
                     setSelected(null);
@@ -77,21 +77,21 @@ export function ShulCodeField() {
                 }} />)}
         </div>
         <input type="hidden" name="shulCode" value={letters.join('')} />
-        <span id="auth-code-hint" className="auth-hint">Enter your shul’s four-letter code, or DEMO to try it out.</span>
+        <span id={`${idPrefix}-code-hint`} className="auth-hint">Enter your shul’s four-letter code, or DEMO to try it out.</span>
         {selected && <span className="auth-shul-selected" role="status">Selected: {selected.name}</span>}
-        <button ref={searchToggle} type="button" className="auth-shul-search-toggle" aria-expanded={searchOpen} aria-controls="auth-shul-search"
+        <button ref={searchToggle} type="button" className="auth-shul-search-toggle" aria-expanded={searchOpen} aria-controls={`${idPrefix}-shul-search`}
             onClick={() => setSearchOpen(open => !open)}>
             {searchOpen ? 'Close Search' : 'Don’t Know Your Code? Find Your Shul'}
         </button>
-        {searchOpen && <div id="auth-shul-search" className="auth-shul-search" onKeyDown={event => {
+        {searchOpen && <div id={`${idPrefix}-shul-search`} className={`${idPrefix}-shul-search`} onKeyDown={event => {
             if (event.key === 'Escape') {
                 event.preventDefault();
                 setSearchOpen(false);
                 searchToggle.current?.focus();
             }
         }}>
-            <label htmlFor="auth-shul-query">Search by name or location</label>
-            <input id="auth-shul-query" type="search" placeholder="Shul name or city" value={query} maxLength={100} autoComplete="off"
+            <label htmlFor={`${idPrefix}-shul-query`}>Search by name or location</label>
+            <input id={`${idPrefix}-shul-query`} type="search" placeholder="Shul name or city" value={query} maxLength={100} autoComplete="off"
                 onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
                 onChange={event => {
                     setQuery(event.target.value);

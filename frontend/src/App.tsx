@@ -8,7 +8,7 @@ import LaunchPage from "./Pages/launch.tsx"
 import { useShulEvents } from './shulEvents.ts';
 import AliyahRegistration from "./Pages/aliyahRegistration.tsx"
 import type { ParshaObj } from "./Components/parsha.tsx"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import MyShul from "./Pages/myShul.js"
 import ShulSettings from "./Pages/shulSettings.js"
 import { UserSettings } from "./Pages/userSettings.tsx"
@@ -41,6 +41,21 @@ function App() {
     const [scheduleError, setScheduleError] = useState<string | null>(null);
     const [shul, setShul] = useState<Shul | null>(null);
     const [user, setUser] = useState<User | null>(null);
+    const [shulSelectionVersion, setShulSelectionVersion] = useState(0);
+    const contextVersion = useRef(0);
+    function changeShul(nextUser: User) {
+        contextVersion.current += 1;
+        window.history.pushState(null, '', '/');
+        setUser(nextUser);
+        setShul(null);
+        setSchedule([]);
+        setLoading(true);
+        setScheduleLoading(true);
+        setError(null);
+        setScheduleError(null);
+        setShulSelectionVersion(contextVersion.current);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     const withoutShul = Boolean(user && !user.shulId);
     const readingStars = useStarredReadings(user?.id, user?.shulId ?? undefined);
     const isRegistrationPage = window.location.pathname.replace(/\/$/, "") === "/registration";
@@ -89,7 +104,7 @@ function App() {
         }
         void load();
         return () => controller.abort();
-    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage]);
+    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, shulSelectionVersion]);
 
     const shulId = shul?.id;
     const scheduleSettings = shul?.settings;
@@ -121,6 +136,7 @@ function App() {
     }, [shulId, scheduleSettings, scheduleCalendar, needsSchedule, isRegistrationPage, isShulSettingsPage, withoutShul]);
 
     function handleReadingCancelled(dateString: string, desc: string, aliyah: number): void {
+        if (contextVersion.current !== shulSelectionVersion) return;
         const keepReading = (reading: { dateString: string; desc: string; aliyah: number }) =>
             reading.dateString !== dateString || reading.desc !== desc || reading.aliyah !== aliyah;
         setSchedule(previous => previous.map(reading => ({
@@ -144,8 +160,8 @@ function App() {
 
     return (
         <div className="app-shell" data-sidebar-collapsed={sidebarCollapsed}>
-            <div className="app-layout">
-              <Navbar user={user}></Navbar>
+            <div className="app-layout" key={shulSelectionVersion}>
+              <Navbar user={user} shulName={shul?.name} onShulChanged={changeShul}></Navbar>
               <Aside user={user} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />
             <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage || isRegistrationPage || isShulPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
@@ -163,18 +179,18 @@ function App() {
               : isUserSettingsPage ? (
                 user ? <>
                     {!user.shulId && new URLSearchParams(window.location.search).get('disbanded') === '1' && <p className="page-message" role="status">Your shul has been disbanded. Your account and preferences are still available. <a href="/signup?shul=new&account=existing">Start a new shul</a></p>}
-                    <UserSettings key={user.id} user={user} shul={shul} onSaved={setUser}
+                    <UserSettings key={user.id} user={user} shul={shul} onSaved={updated => { if (contextVersion.current === shulSelectionVersion) setUser(updated); }}
                         onReadingCancelled={handleReadingCancelled} />
                 </> : <p className="page-message" role="alert">Sign in to view your preferences.</p>
               )
               : error ? <div className="page-message" role="alert">{error} <a href="/schedule">Back to schedule</a></div>
               : !shul ? <p className="page-message">Your account is not associated with a shul. Contact your shul administrator.</p>
               : isShulSettingsPage ? (
-                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={updated => setShul(previous => ({ ...updated, scheduleCalendar: updated.scheduleCalendar ?? previous?.scheduleCalendar }))}
+                user?.role === 'admin' ? <ShulSettings shul={shul} currentUserId={user.id} schedule={schedule} scheduleLoading={scheduleLoading} scheduleError={scheduleError} onSaved={updated => { if (contextVersion.current === shulSelectionVersion) setShul(previous => ({ ...updated, scheduleCalendar: updated.scheduleCalendar ?? previous?.scheduleCalendar })); }}
                     events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error}
-                    onEventsChanged={shulEvents.setEvents} onEventsRetry={shulEvents.retry}
-                    onReadingUpdated={(updated) => setSchedule((previous) => previous.map((reading) =>
-                        reading.dateString === updated.dateString && reading.desc === updated.desc ? updated : reading))} />
+                    onEventsChanged={updated => { if (contextVersion.current === shulSelectionVersion) shulEvents.setEvents(updated); }} onEventsRetry={shulEvents.retry}
+                    onReadingUpdated={(updated) => { if (contextVersion.current === shulSelectionVersion) setSchedule((previous) => previous.map((reading) =>
+                        reading.dateString === updated.dateString && reading.desc === updated.desc ? updated : reading)); }} />
                 : <p className="page-message" role="alert">Only shul administrators can access these settings.</p>
               ) : isShulPage ? <MyShul shul={shul} events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error} /> : isLaunchPage ? <LaunchPage
                   firstName={user?.firstName} shulId={shulId} donationUrl={shul.donationUrl} donationSettings={shul} readings={schedule}

@@ -7,9 +7,9 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
     function settings(shulId) {
         if (!getShul(shulId)) throw Object.assign(new Error('Shul not found.'), { status: 404 });
         const row = db.prepare('SELECT * FROM shul_notification_settings WHERE shul_id = ?').get(shulId);
-        const dailyReports = db.prepare(`SELECT u.id AS userId, COALESCE(p.enabled, 1) AS enabled FROM users u
-            LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = u.shul_id
-            WHERE u.shul_id = ? AND u.role = 'admin' ORDER BY u.id`).all(shulId).map(item => ({ ...item, enabled: Boolean(item.enabled) }));
+        const dailyReports = db.prepare(`SELECT u.id AS userId, COALESCE(p.enabled, 1) AS enabled FROM shul_memberships m JOIN users u ON u.id = m.user_id
+            LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = m.shul_id
+            WHERE m.shul_id = ? AND m.role = 'admin' ORDER BY u.id`).all(shulId).map(item => ({ ...item, enabled: Boolean(item.enabled) }));
         // Older multi-day preferences use the first selected weekday.
         return { timezone: row?.timezone ?? 'America/New_York', instantAdminUserId: row?.instant_admin_user_id ?? null, dailyReports,
             reportTime: row?.report_time ?? '16:00', reportDays: reportWeekdays.filter(day => ((row?.report_days ?? 1) & (1 << day)) !== 0).slice(0, 1), reportRange: row?.report_range ?? '12weeks' };
@@ -61,7 +61,7 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
                 const reportDays = next.reportDays.reduce((mask, day) => mask | (1 << day), 0);
                 if (!reportRanges.includes(next.reportRange)) throw new TypeError('Choose a summary window from 2 to 12 weeks.');
                 if (next.instantAdminUserId !== null) {
-                    const selected = typeof next.instantAdminUserId === 'string' ? getUser(next.instantAdminUserId) : null;
+                    const selected = typeof next.instantAdminUserId === 'string' ? getUser(next.instantAdminUserId, shulId) : null;
                     if (!selected || selected.role !== 'admin' || selected.shulId !== shulId) throw new TypeError('Choose a current admin of this shul.');
                 }
                 if ('dailyReports' in input) {
@@ -69,7 +69,7 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
                     const seen = new Set();
                     for (const preference of input.dailyReports) {
                         validateKeys(preference, ['userId', 'enabled'], 'daily report preference');
-                        const selected = typeof preference.userId === 'string' ? getUser(preference.userId) : null;
+                        const selected = typeof preference.userId === 'string' ? getUser(preference.userId, shulId) : null;
                         if (!selected || selected.role !== 'admin' || selected.shulId !== shulId || typeof preference.enabled !== 'boolean' || seen.has(preference.userId))
                             throw new TypeError('Choose each current shul admin once, with an on/off daily report preference.');
                         seen.add(preference.userId);
@@ -87,7 +87,7 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
         // Called inside the booking transaction: inbox records and email reservations commit with the booking.
         recordRegistrationNotifications({ shulId, readerId, bookerId, guest, dateString, desc, aliyah, confirmation, emailConfirmation = false, emailEnabled = false, now = new Date() }) {
             const config = settings(shulId);
-            const reader = getUser(readerId);
+            const reader = getUser(readerId, shulId);
             const isGuest = guest || reader.role === 'guest';
             let status = emailConfirmation ? 'unavailable' : 'not_requested';
             if (emailConfirmation && emailEnabled) {
@@ -99,7 +99,7 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
                 if (result.changes) queue({ key: `confirmation:${confirmation.id}:${reader.id}`, shulId, recipientId: reader.id, messageId: confirmation.id,
                     category: 'confirmation', subject: confirmation.subject, body: confirmation.body, now });
             }
-            const selected = config.instantAdminUserId ? getUser(config.instantAdminUserId) : null;
+            const selected = config.instantAdminUserId ? getUser(config.instantAdminUserId, shulId) : null;
             if (selected?.role === 'admin' && selected.shulId === shulId) {
                 const subject = 'New reading registration';
                 const body = `${reader.title} ${reader.firstName} ${reader.lastName}${isGuest ? ' (guest)' : ''} registered at ${getShul(shulId).name}.\n\nDate: ${formatCommunicationDate(dateString)}\nReading: ${desc}\nAliyah: ${aliyah}`;
@@ -110,16 +110,16 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
             return { status, timezone: config.timezone };
         },
         needsDailyRoundup(shulId, localDay) {
-            return db.prepare(`SELECT 1 FROM users u LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = u.shul_id
-                WHERE u.shul_id = ? AND u.role = 'admin' AND COALESCE(p.enabled, 1) = 1 AND NOT EXISTS
+            return db.prepare(`SELECT 1 FROM shul_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = m.shul_id
+                WHERE m.shul_id = ? AND m.role = 'admin' AND COALESCE(p.enabled, 1) = 1 AND NOT EXISTS
                 (SELECT 1 FROM notification_roundups r WHERE r.shul_id = ? AND r.user_id = u.id AND r.local_day = ?) LIMIT 1`).get(shulId, shulId, localDay) !== undefined;
         },
         recordDailyRoundup(shulId, localDay, body, { now = new Date(), emailEnabled = false } = {}) {
             if (typeof body !== 'string' || body.length > 2000000 || !body.trim()) throw new TypeError('Invalid roundup content.');
             return transaction(() => {
                 let added = 0;
-                const admins = db.prepare(`SELECT u.id FROM users u LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = u.shul_id
-                    WHERE u.shul_id = ? AND u.role = 'admin' AND COALESCE(p.enabled, 1) = 1`).all(shulId);
+                const admins = db.prepare(`SELECT u.id FROM shul_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN admin_daily_report_preferences p ON p.user_id = u.id AND p.shul_id = m.shul_id
+                    WHERE m.shul_id = ? AND m.role = 'admin' AND COALESCE(p.enabled, 1) = 1`).all(shulId);
                 // Platform messages have a 10,000-character limit; preserve the entire report in numbered parts.
                 const parts = body.match(/[\s\S]{1,9500}/g);
                 for (const recipient of admins) {
@@ -157,7 +157,7 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
                     }
                 }
                 if (!job) return null;
-                const recipient = getUser(job.recipient_user_id);
+                const recipient = job.category === 'confirmation' ? getUser(job.recipient_user_id) : getUser(job.recipient_user_id, job.shul_id);
                 const reportDisabled = job.category === 'roundup' && db.prepare('SELECT enabled FROM admin_daily_report_preferences WHERE shul_id = ? AND user_id = ?').get(job.shul_id, job.recipient_user_id)?.enabled === 0;
                 if (!recipient || reportDisabled || (job.category !== 'confirmation' && (recipient.role !== 'admin' || recipient.shulId !== job.shul_id))) {
                     db.prepare("UPDATE notification_email_outbox SET status = 'skipped', error_code = 'recipient-no-longer-eligible' WHERE id = ?").run(job.id);
