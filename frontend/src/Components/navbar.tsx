@@ -1,9 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../api.js";
 import { ProfilePicture } from "./profilePicture";
-import { ShulSwitcher } from './shulSwitcher.tsx';
 
-function Navbar({ user, shulName, onShulChanged }: { user: User | null; shulName?: string; onShulChanged: (user: User) => void }): React.JSX.Element {
+function Navbar({ user }: { user: User | null }): React.JSX.Element {
     const [signingOut, setSigningOut] = useState(false);
     const [error, setError] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
@@ -61,7 +60,6 @@ function Navbar({ user, shulName, onShulChanged }: { user: User | null; shulName
                 <div className="collapse navbar-collapse" id="navbarNavAltMarkup">
                 </div>
 
-                {user && <ShulSwitcher user={user} shulName={shulName} onChanged={onShulChanged} />}
                 <div ref={accountRef} className="navbar-nav ms-auto navbar-account-actions"
                     onBlur={event => {
                         if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);

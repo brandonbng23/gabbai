@@ -140,4 +140,13 @@ test('membership endpoints require real sessions, enforce membership and isolate
     assert.equal(response.status, 200);
     assert.equal((await response.json()).role, 'admin');
     assert.equal((await request(`/api/shuls/${first.id}/users`)).status, 200);
+    const otherAdmin = db.createUser(profile(first.id, 'FreezeAdmin', 'admin'));
+    db.updateShulUsers(first.id, otherAdmin.id, [{ userId: user.id, previousRole: 'admin', frozen: true, previousFrozen: false }]);
+    assert.equal((await request('/api/auth/switch-shul', { shulId: second.id })).status, 200, 'Frozen memberships can switch to another connected shul');
+    assert.equal(db.getUser(user.id).frozen, false);
+    assert.equal(db.getUser(user.id, first.id).frozen, true);
+    const secondAdmin = db.createUser(profile(second.id, 'SecondAdmin', 'admin'));
+    db.updateShulUsers(second.id, secondAdmin.id, [{ userId: user.id, previousRole: 'member', role: null }]);
+    assert.equal((await request('/api/auth/switch-shul', { shulId: second.id })).status, 403, 'Removed memberships cannot be restored through the switcher');
+    assert.equal(db.listMemberships(user.id).length, 1);
 });

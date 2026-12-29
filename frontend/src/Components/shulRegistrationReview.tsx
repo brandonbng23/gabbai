@@ -55,7 +55,7 @@ export function ShulRegistrationReview({ draft, account, accountError }: {
                             <li>You’ll become the administrator of {draft.shulName}, responsible for its settings and member access.</li>
                             <li>Your existing shul memberships and roles will stay connected.</li>
                             {account.shulId && <>
-                                <li>You can switch between your shuls using the shul selector in the navigation bar.</li>
+                                <li>You can switch between your shuls from your shul’s picture menu on the Launchpad.</li>
                                 <li>Each shul keeps its own settings, registrations, and administrator permissions.</li>
                             </>}
                         </ul>

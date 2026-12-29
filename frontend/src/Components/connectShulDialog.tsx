@@ -1,17 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
-import { createPortal } from 'react-dom';
-import type { ShulMembership, User } from '../../../interfaces/user.mts';
-import { getConnectedShuls, switchShul } from '../api.ts';
+import type { User } from '../../../interfaces/user.mts';
 import { ShulCodeField } from './shulCodeField.tsx';
 
-function confirmLeavingDrafts() {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    return !event.defaultPrevented || window.confirm('You have unsaved changes. Leave them and switch shuls?');
-}
-
-function ConnectShulDialog({ user, onClose, onConnected }: { user: User; onClose: () => void; onConnected: (user: User) => void }) {
+export function ConnectShulDialog({ user, onClose, onConnected }: { user: User; onClose: () => void; onConnected: (user: User) => void }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const headingId = useId();
     const descriptionId = useId();
@@ -38,7 +30,7 @@ function ConnectShulDialog({ user, onClose, onConnected }: { user: User; onClose
         finally { setBusy(false); }
     }
     async function connect() {
-        if (!match || busy || !confirmLeavingDrafts()) return;
+        if (!match || busy) return;
         setBusy(true); setError('');
         try {
             const response = await fetch('/api/auth/join-shul', { method: 'POST',
@@ -73,42 +65,3 @@ function ConnectShulDialog({ user, onClose, onConnected }: { user: User; onClose
     </dialog>;
 }
 
-export function ShulSwitcher({ user, shulName, onChanged }: { user: User; shulName?: string; onChanged: (user: User) => void }) {
-    const id = useId();
-    const [memberships, setMemberships] = useState<ShulMembership[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
-    const [joining, setJoining] = useState(false);
-    const [error, setError] = useState('');
-    const [retry, setRetry] = useState(0);
-    useEffect(() => {
-        const controller = new AbortController();
-        setLoading(true);
-        getConnectedShuls(controller.signal).then(result => {
-            if (!controller.signal.aborted) { setMemberships(result.memberships); setError(''); }
-        }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
-            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-        return () => controller.abort();
-    }, [user.id, user.shulId, retry]);
-    async function select(shulId: string) {
-        if (shulId === '__connect') { setJoining(true); return; }
-        if (shulId === user.shulId || !shulId || !confirmLeavingDrafts()) return;
-        setBusy(true); setError('');
-        try { onChanged(await switchShul(shulId)); }
-        catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to switch shuls.'); setBusy(false); }
-    }
-
-    return <div className="navbar-shul-switcher">
-        <label htmlFor={id} className="visually-hidden">Switch shul</label>
-        <select id={id} value={user.shulId ?? ''} disabled={loading || busy} aria-busy={loading || busy}
-            onChange={event => { void select(event.target.value); }}>
-            {!user.shulId && <option value="">My Shuls</option>}
-            {user.shulId && !memberships.some(item => item.shulId === user.shulId)
-                && <option value={user.shulId}>{shulName || 'Current Shul'}</option>}
-            {memberships.map(item => <option value={item.shulId} key={item.shulId}>{item.shulName}{item.role === 'admin' ? ' · Admin' : ''}{item.frozen ? ' · Frozen' : ''}</option>)}
-            <option value="__connect" disabled={user.frozen}>+ Connect Another Shul</option>
-        </select>
-        {error && <div className="shul-switcher-error" role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
-        {joining && createPortal(<ConnectShulDialog user={user} onClose={() => setJoining(false)} onConnected={onChanged} />, document.body)}
-    </div>;
-}

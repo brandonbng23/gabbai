@@ -5,6 +5,7 @@ import Aside from "./Components/aside.tsx"
 import Footer from "./Components/footer.tsx"
 import SchedulePage from "./Pages/schedule.tsx"
 import LaunchPage from "./Pages/launch.tsx"
+import ShulSelectorPage from './Pages/shuls.tsx';
 import { useShulEvents } from './shulEvents.ts';
 import AliyahRegistration from "./Pages/aliyahRegistration.tsx"
 import type { ParshaObj } from "./Components/parsha.tsx"
@@ -70,6 +71,7 @@ function App() {
     const isDefaultPage = authPath === '' || authPath === '/index.html';
     const isLaunchPage = isDefaultPage;
     const isSchedulePage = authPath === '/schedule';
+    const isShulSelectorPage = authPath === '/shuls';
     const needsSchedule = isLaunchPage || isSchedulePage;
     const shulEvents = useShulEvents(isLaunchPage || isShulPage || isShulSettingsPage ? shul?.id : undefined);
     useEffect(() => {
@@ -85,7 +87,7 @@ function App() {
                 const currentUser = await getCurrentUser(controller.signal);
                 if (controller.signal.aborted) return;
                 setUser(currentUser);
-                if (isAuthPage) return;
+                if (isAuthPage || isShulSelectorPage) return;
                 const selected = currentUser?.shulId || (needsSchedule || isShulPage || isRegistrationPage
                     ? new URLSearchParams(window.location.search).get('shul') : null);
                 if (!selected) {
@@ -104,7 +106,7 @@ function App() {
         }
         void load();
         return () => controller.abort();
-    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, shulSelectionVersion]);
+    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, isShulSelectorPage, shulSelectionVersion]);
 
     const shulId = shul?.id;
     const scheduleSettings = shul?.settings;
@@ -154,21 +156,22 @@ function App() {
     if (!loading && !error && !user && !isRegistrationPage
         && (!shul || isUserSettingsPage || isShulSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage)) return <AuthPage mode="signin" />;
 
-    const showShulSetup = withoutShul && !isUserSettingsPage && !isMessagesPage
+    const showShulSetup = withoutShul && !isUserSettingsPage && !isMessagesPage && !isShulSelectorPage
         && (!isUserReadingsPage || Boolean(viewedUserId && viewedUserId !== user?.id))
         && (isShulSettingsPage || isUserViewPage || isRegistrationPage || isUserReadingsPage || !shul);
 
     return (
-        <div className="app-shell" data-sidebar-collapsed={sidebarCollapsed}>
+        <div className={`app-shell${isShulSelectorPage ? ' app-shell-no-sidebar' : ''}`} data-sidebar-collapsed={sidebarCollapsed}>
             <div className="app-layout" key={shulSelectionVersion}>
-              <Navbar user={user} shulName={shul?.name} onShulChanged={changeShul}></Navbar>
-              <Aside user={user} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />
-            <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage || isRegistrationPage || isShulPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
+              <Navbar user={user}></Navbar>
+              {!isShulSelectorPage && <Aside user={user} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
+            <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
-              {!loading && withoutShul && !showShulSetup && !isMessagesPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
+              {!loading && withoutShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
               {!loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
                 <AliyahRegistration shulId={shulId} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
-              ) : loading ? <LoadingSkeleton page variant={isUserReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
+              ) : loading ? <LoadingSkeleton page variant={isShulSelectorPage ? 'shuls' : isUserReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
+              : isShulSelectorPage && user ? <ShulSelectorPage user={user} onSelected={changeShul} />
               : isUserReadingsPage && user ? <UserReadings key={viewedUserId || user.id} user={user}
                   userId={viewedUserId || user.id} onReadingCancelled={handleReadingCancelled} {...readingStars} />
               : isUserViewPage ? (
@@ -193,6 +196,7 @@ function App() {
                         reading.dateString === updated.dateString && reading.desc === updated.desc ? updated : reading)); }} />
                 : <p className="page-message" role="alert">Only shul administrators can access these settings.</p>
               ) : isShulPage ? <MyShul shul={shul} events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error} /> : isLaunchPage ? <LaunchPage
+                  shulName={shul.name} shulPictureUrl={shul.pictureUrl}
                   firstName={user?.firstName} shulId={shulId} donationUrl={shul.donationUrl} donationSettings={shul} readings={schedule}
                   significantParshiyot={user?.settings.significantPortions}
                   events={shulEvents.events} eventsLoading={shulEvents.loading} eventsError={shulEvents.error}

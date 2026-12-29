@@ -7,6 +7,7 @@ import searchIcon from '../Assets/magnifying-glass-solid-full-white.svg';
 import type { ParshaObj } from './parsha.tsx';
 import { readingScheduleHref, scheduleHref } from '../readingAnchor.ts';
 import { availableAliyot, upcomingAvailableReadings } from '../quickStartReadings.ts';
+import { LaunchpadShulMenu } from './launchpadShulMenu.tsx';
 
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', "Revi’i", 'Chamishi', 'Shishi', "Shvi’i", 'Maftir', 'Haftarah'];
 
@@ -30,12 +31,14 @@ function QuickStartResult({ reading, shulId }: {
     </a>;
 }
 
-export function QuickStart({ firstName, readings, loading, error, shulId }: {
+export function QuickStart({ firstName, readings, loading, error, shulId, shulName, shulPictureUrl }: {
     firstName?: string;
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
     shulId?: string;
+    shulName?: string;
+    shulPictureUrl?: string;
 }): JSX.Element {
     const searchId = useId();
     const resultsId = useId();
@@ -50,6 +53,7 @@ export function QuickStart({ firstName, readings, loading, error, shulId }: {
     const upcoming = upcomingAvailableReadings(readings, today);
     return (
         <section className="quick-start">
+            {shulId && shulName && <LaunchpadShulMenu shulId={shulId} name={shulName} pictureUrl={shulPictureUrl} />}
             <WelcomeBar fName={firstName} />
             <form className="reading-search quick-start-search" role="search" aria-label="Quick Start reading search"
                 onSubmit={event => event.preventDefault()}

@@ -187,9 +187,31 @@ sending, and delivery scope.
 
 ## Relationships
 
-Each user belongs to exactly one shul through `users.shul_id`. Querying users by
-that field supplies the shul's membership list; no second list needs syncing.
-The user's role is `guest`, `member`, or `admin`, with an optional administrator title.
+Version 37 stores each account's shuls in `shul_memberships`, with a separate
+`guest`, `member`, or `admin` role and frozen status for each membership.
+Existing users are backfilled automatically. `users.shul_id`, `users.role`, and
+`users.frozen` identify the account's selected shul and mirror that membership;
+selection is remembered across sessions. Account profile, credentials, picture,
+and personal preferences stay shared. Joining or creating another shul preserves
+earlier memberships, roles, assignments, and messages.
+
+Use `listShulUsers(shulId)` or `getUser(userId, shulId)` for shul-scoped reads;
+`getUser(userId)` returns the selected shul's context. Authorization uses the
+selected context. Member lists, reader assignments, messages to members, and
+background administrator notifications resolve membership in the owning shul,
+independently of which shul a recipient currently views. Removing a membership
+or disbanding a shul leaves the account and other memberships intact, selecting
+a remaining membership when necessary.
+
+`GET /api/me/shuls` lists the signed-in account's memberships and active shul.
+`POST /api/auth/join-shul` accepts `{ shulCode }` to connect and select a shul
+as a member. `POST /api/auth/switch-shul` accepts `{ shulId }` and selects only
+an existing membership; it cannot change roles. These endpoints require a real
+session, and writes retain same-origin checks. A frozen membership can still be
+viewed or switched away from, but cannot make changes in that shul. The browser
+provides a shul picture menu on the Launchpad. Its Switch Shuls link opens
+`/shuls`, a picture-card selector with an Add a Shul connection dialog.
+
 Guest registration requires a predefined title, first name, last name, and email.
 Hebrew name is optional; phone is not collected. Titles are shared between the
 form and backend in `interfaces/titles.mts`. Guests can be assigned as readers but

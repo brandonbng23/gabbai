@@ -8,10 +8,12 @@ import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { upcomingReadings } from '../scheduleFilters.ts';
 import { localToday } from '../scheduleHighlights.ts';
 
-export default function LaunchPage({ firstName, shulId, donationUrl, donationSettings, readings: publishedReadings, loading, error,
+export default function LaunchPage({ firstName, shulId, shulName, shulPictureUrl, donationUrl, donationSettings, readings: publishedReadings, loading, error,
     currentUserId, significantParshiyot = [], events, eventsLoading, eventsError }: {
     firstName?: string;
     shulId?: string;
+    shulName?: string;
+    shulPictureUrl?: string;
     donationUrl?: string;
     donationSettings?: DonationDisplaySettings;
     readings: ParshaObj[];
@@ -25,7 +27,8 @@ export default function LaunchPage({ firstName, shulId, donationUrl, donationSet
 }) {
     const readings = upcomingReadings(publishedReadings, localToday());
     return <main className="schedule-page launch-page">
-        <QuickStart firstName={firstName} readings={readings} loading={loading} error={error} shulId={shulId} />
+        <QuickStart firstName={firstName} readings={readings} loading={loading} error={error} shulId={shulId}
+            shulName={shulName} shulPictureUrl={shulPictureUrl} />
         <div className="schedule-content">
             {loading ? <LoadingSkeleton variant="highlights" />
                 : error ? <p className="page-message" role="alert">{error}</p>
