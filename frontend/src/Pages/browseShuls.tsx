@@ -61,7 +61,7 @@ export default function BrowseShulsPage({ userId }: { userId?: string }) {
                     <button type="button" className="guest-memory-forget" aria-label={`Forget ${item.name}`} onClick={() => {
                         if (!forgetShul(item.id, undefined, userId)) setError('This browser could not forget that shul.');
                     }}>Forget</button></li>)}</ul></>}
-            <a className="guest-memory-readings-link" href="/guest-readings">{userId ? 'Local Memory' : 'My Readings & Local Memory'}</a>
+            <a className="guest-memory-readings-link" href={userId ? '/userSettings#local-memory' : '/guest-readings'}>{userId ? 'Local Memory' : 'My Readings & Local Memory'}</a>
         </section>
     </main>;
 }

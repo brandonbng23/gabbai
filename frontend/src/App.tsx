@@ -202,11 +202,14 @@ function App() {
         && (!isUserReadingsPage || Boolean(viewedUserId && viewedUserId !== user?.id))
         && (isShulSettingsPage || isUserViewPage || isRegistrationPage || isUserReadingsPage || !shul);
 
+    // Pages with the fullscreen gradient background stand alone, without the sidebar.
+    const isFullscreenPage = isShulSelectorPage || isBrowsePage || (!loading && privateShul);
+
     return (
-        <div className={`app-shell${isShulSelectorPage || isBrowsePage ? ' app-shell-no-sidebar' : ''}`} data-sidebar-collapsed={sidebarCollapsed}>
+        <div className={`app-shell${isFullscreenPage ? ' app-shell-no-sidebar' : ''}`} data-sidebar-collapsed={sidebarCollapsed}>
             <div className="app-layout" key={shulSelectionVersion}>
               <Navbar user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)}></Navbar>
-              {!isShulSelectorPage && !isBrowsePage && <Aside user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
+              {!isFullscreenPage && <Aside user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
             <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isGuestReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
               {sync.error ? <p className="membership-notice" role="alert">A recent change couldn’t be saved, so it was undone. {sync.error} <button type="button" className="sync-dismiss" onClick={sync.dismiss}>Dismiss</button></p>

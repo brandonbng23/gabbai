@@ -11,6 +11,7 @@ const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const digest = value => createHash('sha256').update(value).digest('hex');
 
 export function installAuthentication(app, database, { development, preview, fallbackUserId, clock = () => new Date() }) {
+    const emailOptions = req => ({ emailEnabled: req.app.locals.mailer.enabled && !preview });
     const sessionUser = user => !user?.shulId ? user : { ...user,
         assignedReadings: publishedAssignments(user.assignedReadings, shulScheduleCalendar(database, user.shulId, clock()).day, false, schedulePublicationDates(database, user.shulId)) };
     if (process.env.GABBAI_TRUST_PROXY?.trim().toLowerCase() === 'true') app.set('trust proxy', 1);
@@ -120,10 +121,12 @@ export function installAuthentication(app, database, { development, preview, fal
             const user = newShul
                 ? database.createShulAccount(profile, { name: shulName, address: shulAddress ?? '',
                     settings: { hebYear: new HDate().getFullYear() } }, passwordHash, digest(token), Date.now() + sessionAge)
-                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge);
+                : database.createAccount(profile, passwordHash, digest(token), Date.now() + sessionAge, emailOptions(req));
             revokePrevious(req);
             setCookie(res, token);
-            return res.status(201).json(sessionUser(user));
+            res.status(201).json(sessionUser(user));
+            req.app.locals.notifications.wake();
+            return;
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -166,8 +169,10 @@ export function installAuthentication(app, database, { development, preview, fal
         if (limited(req, res, 'join-shul', 10)) return;
         try {
             validateKeys(req.body, ['shulCode'], 'shul membership');
-            const result = database.joinShul(req.sessionUserId, req.body.shulCode);
-            return result.pending ? res.status(202).json(result) : res.json(sessionUser(result));
+            const result = database.joinShul(req.sessionUserId, req.body.shulCode, emailOptions(req));
+            if (!result.pending) return res.json(sessionUser(result));
+            res.status(202).json(result);
+            req.app.locals.notifications.wake();
         } catch (error) { return failure(error, res, next); }
     });
 

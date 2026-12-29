@@ -7713,7 +7713,9 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .guest-memory-page .reading-card-shul-name { display: block; text-decoration: none; }
 .guest-memory-forget { min-height: 40px; padding: 8px 12px; border: 1px solid #646167; border-radius: 8px; background: transparent; color: #bdbcc4; font: inherit; font-size: 13px; cursor: pointer; }
 .guest-memory-forget:hover { color: #f6f5f7; background: #ffffff08; }
-.guest-memory-controls { margin-top: 24px; }
+.guest-memory-controls { margin-top: 24px; scroll-margin-top: 85px; }
+.account-page-sections > .guest-memory-controls { margin-top: 0; }
+.account-page-sections > .guest-memory-controls h2 { margin: 0 0 8px; font-size: 21px; font-weight: 650; }
 :is(.guest-memory-page .content-panel, .guest-recent-shuls) h2 { display: block; height: auto; margin: 0 0 8px; padding: 0; border: 0; color: #f6f5f7; font-size: 18px; font-weight: 600; }
 .guest-memory-controls p { margin: 0 0 12px; padding: 0; color: #bdbcc4; font-size: 14px; line-height: 1.6; }
 .guest-memory-controls > a { display: inline-block; margin: 12px; }

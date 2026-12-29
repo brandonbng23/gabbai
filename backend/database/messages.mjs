@@ -300,7 +300,7 @@ export function createMessagingRepository(db, { transaction, getUser, getShul })
         },
         // Called inside a membership transaction, so the notice and the change commit together.
         recordAccessNotice(shulId, { recipientIds, subject, body }) {
-            if (recipientIds.length) insert({ shulId, senderType: 'system', kind: 'confirmation', recipientIds, subject, body });
+            return recipientIds.length ? insert({ shulId, senderType: 'system', kind: 'confirmation', recipientIds, subject, body }) : null;
         },
         // Called inside the registration transaction: booking and confirmation commit together.
         recordReadingConfirmation(shulId, { dateString, desc, aliyah, recipientIds }) {

@@ -258,7 +258,8 @@ provides a shul picture menu on the Launchpad. Its Switch Shuls link opens
 Version 38 adds `shuls.is_private` and `shul_join_requests`. Shuls are public by
 default. For a private shul, a valid code only creates a request: `joinShul`
 returns `{ pending: true, shulId, shulName }` (HTTP 202), and signing up with the
-code creates an account with no shul plus a request. Active administrators change
+code creates an account with no shul plus a request. Every active administrator
+gets a system message and, when email is available, an email. Active administrators change
 the setting with `PATCH /api/shuls/:id/privacy` (`{ isPrivate }`), list requests
 with `GET /api/shuls/:id/join-requests`, and answer them with
 `POST /api/shuls/:id/join-requests/:userId` (`{ approve }`). Approval adds a

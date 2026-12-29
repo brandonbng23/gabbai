@@ -102,7 +102,6 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                                 }} />
                         </div>
                         <a href={ownReadings && !user.shulId ? '/userSettings' : `/userView?${new URLSearchParams({ user: reader.id })}`}>{ownReadings && !user.shulId ? 'My Account →' : 'View profile →'}</a>
-                        {ownReadings && <a href="/guest-readings">Local Memory →</a>}
                     </div>
                     {guestError && <p className="user-readings-error" role="alert">Guest registrations could not be loaded. {guestError}</p>}
                     {ownReadings && starError && <p className="user-readings-error" role="alert">Starred readings could not be loaded. {starError}</p>}

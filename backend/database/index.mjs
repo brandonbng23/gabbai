@@ -377,12 +377,20 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         return getUser(id);
     }
 
-    function requestToJoin(user, shul) {
+    function requestToJoin(user, shul, { emailEnabled = false, now = new Date() } = {}) {
         const added = db.prepare('INSERT OR IGNORE INTO shul_join_requests (shul_id, user_id) VALUES (?, ?)').run(shul.id, user.id);
         if (!added.changes) return;
         const admins = db.prepare("SELECT user_id FROM shul_memberships WHERE shul_id = ? AND role = 'admin' AND frozen = 0").all(shul.id);
-        recordAccessNotice(shul.id, { recipientIds: admins.map(row => row.user_id), subject: 'New request to join your shul',
+        const recipientIds = admins.map(row => row.user_id);
+        const message = recordAccessNotice(shul.id, { recipientIds, subject: 'New request to join your shul',
             body: `${user.firstName} ${user.lastName} (${user.email}) asked to join ${shul.name}. Approve or decline the request in Shul Management, under Requests to Join.` });
+        if (message && emailEnabled) queueJoinRequestEmails({ shulId: shul.id, userId: user.id, recipientIds, message, now });
+    }
+
+    function removeJoinRequest(shulId, userId) {
+        const removed = db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(shulId, userId).changes > 0;
+        if (removed) dropJoinRequestEmails(shulId, userId);
+        return removed;
     }
 
     function requireShulAdmin(actorId, shulId) {
@@ -539,7 +547,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
     }
 
     const { recordReadingConfirmation, recordSystemNotification, recordAccessNotice, ...messaging } = createMessagingRepository(db, { transaction, getUser, getShul });
-    const { recordRegistrationNotifications, ...notifications } = createNotificationRepository(db, { transaction, getUser, getShul, recordSystemNotification });
+    const { recordRegistrationNotifications, queueJoinRequestEmails, dropJoinRequestEmails, ...notifications } = createNotificationRepository(db, { transaction, getUser, getShul, recordSystemNotification });
     messaging.purgeExpiredMessages();
     return {
         ...messaging,
@@ -651,7 +659,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 LEFT JOIN user_credentials c ON c.user_id = u.id WHERE u.email = ?`).get(email(value));
             return row ? { userId: row.id, passwordHash: row.password_hash ?? null } : null;
         },
-        createAccount(input, passwordHash, tokenHash, expiresAt) {
+        createAccount(input, passwordHash, tokenHash, expiresAt, emailOptions) {
             validateKeys(input, ['shulCode', 'title', 'firstName', 'lastName', 'hebrewName', 'email', 'phone'], 'registration');
             return transaction(() => {
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(input.shulCode));
@@ -659,7 +667,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 const target = getShul(shul.shul_id);
                 // A private shul's code only asks to join; the account has no shul until it is approved.
                 const user = insertAccount({ ...input, shulId: target.isPrivate ? null : target.id, role: 'member' }, passwordHash, tokenHash, expiresAt);
-                if (target.isPrivate) requestToJoin(user, target);
+                if (target.isPrivate) requestToJoin(user, target, emailOptions);
                 return user;
             });
         },
@@ -682,7 +690,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 return getUser(user.id);
             });
         },
-        joinShul(userId, code) {
+        joinShul(userId, code, emailOptions) {
             return transaction(() => {
                 const user = requireRecord(getUser(userId), 'User');
                 if (user.frozen) throw Object.assign(new Error('Frozen accounts cannot join a shul.'), { status: 403 });
@@ -692,11 +700,11 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                     throw Object.assign(new Error('You are already connected to this shul. Select it in the shul switcher.'), { status: 409 });
                 const target = getShul(shul.shul_id);
                 if (target.isPrivate) {
-                    requestToJoin(user, target);
+                    requestToJoin(user, target, emailOptions);
                     return { pending: true, shulId: target.id, shulName: target.name };
                 }
                 db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(user.id, target.id);
-                db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(target.id, user.id);
+                removeJoinRequest(target.id, user.id);
                 return selectMembership(user.id, target.id);
             });
         },
@@ -713,7 +721,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 FROM shul_join_requests r JOIN shuls s ON s.id = r.shul_id WHERE r.user_id = ? ORDER BY r.created_at, s.id`).all(userId).map(row => ({ ...row }));
         },
         cancelJoinRequest(userId, shulId) {
-            return db.prepare('DELETE FROM shul_join_requests WHERE user_id = ? AND shul_id = ?').run(userId, shulId).changes > 0;
+            return transaction(() => removeJoinRequest(shulId, userId));
         },
         listShulJoinRequests(shulId, actorId) {
             requireShulAdmin(actorId, shulId);
@@ -724,7 +732,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             if (typeof approve !== 'boolean') throw new TypeError('Approve or decline the request.');
             return transaction(() => {
                 const shul = requireShulAdmin(actorId, shulId);
-                if (!db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(shulId, userId).changes)
+                if (!removeJoinRequest(shulId, userId))
                     throw Object.assign(new Error('This request was already handled or withdrawn.'), { status: 404 });
                 if (!approve) return null;
                 if (!getUser(userId, shulId)) {

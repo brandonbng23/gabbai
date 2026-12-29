@@ -84,6 +84,18 @@ export function createNotificationRepository(db, { transaction, getUser, getShul
                 return settings(shulId);
             });
         },
+        // Called inside the request transaction. An administrator gets at most one email a day about the same person,
+        // so withdrawing and asking again cannot use up the shared daily email limit.
+        queueJoinRequestEmails({ shulId, userId, recipientIds, message, now = new Date() }) {
+            const { day } = localClock(now, settings(shulId).timezone);
+            for (const recipientId of recipientIds) queue({ key: `join-request:${shulId}:${userId}:${recipientId}:${day}`, shulId, recipientId,
+                messageId: message.id, category: 'instant', subject: message.subject, body: message.body, now });
+        },
+        // Emails can wait through Shabbat; drop the ones whose request was answered or withdrawn in the meantime.
+        dropJoinRequestEmails(shulId, userId) {
+            const prefix = `join-request:${shulId}:${userId}:`;
+            db.prepare("DELETE FROM notification_email_outbox WHERE status = 'queued' AND substr(dedupe_key, 1, ?) = ?").run(prefix.length, prefix);
+        },
         // Called inside the booking transaction: inbox records and email reservations commit with the booking.
         recordRegistrationNotifications({ shulId, readerId, bookerId, guest, dateString, desc, aliyah, confirmation, emailConfirmation = false, emailEnabled = false, now = new Date() }) {
             const config = settings(shulId);

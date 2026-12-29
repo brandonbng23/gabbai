@@ -127,3 +127,61 @@ test('the API hides private shuls, blocks nonmembers, and completes signup throu
     assert.equal(db.getUser(created.id).shulId, shul.id, 'Someone with no shul goes straight to the one that approved them');
     assert.equal((await call(base, { cookie })).status, 200);
 });
+
+test('administrators are emailed once a day about each person asking to join', t => {
+    const { db, shul, admin, member, outsider } = community(t);
+    const second = db.createUser(person(shul.id, 'Second', 'admin'));
+    db.setShulPrivacy(shul.id, admin.id, true);
+    const now = new Date('2026-11-04T15:00:00Z'); // A Wednesday
+    const options = { emailEnabled: true, now };
+    const drain = at => { const jobs = []; for (let job; (job = db.claimNotificationEmail(at));) if (!job.skipped) jobs.push(job); return jobs; };
+
+    db.joinShul(outsider.id, shul.code, options);
+    db.joinShul(outsider.id, shul.code, options);
+    const jobs = drain(now);
+    assert.deepEqual(jobs.map(job => job.to).sort(), [admin.email, second.email].sort(), 'Only administrators, and only once');
+    assert.ok(!jobs.some(job => job.to === member.email));
+    assert.equal(jobs[0].subject, 'New request to join your shul');
+    assert.match(jobs[0].text, /Outsider Person \(outsider@example\.com\) asked to join Hidden Community/);
+
+    db.cancelJoinRequest(outsider.id, shul.id);
+    db.joinShul(outsider.id, shul.code, options);
+    assert.deepEqual(drain(now), [], 'Asking again the same day sends nothing more');
+    db.cancelJoinRequest(outsider.id, shul.id);
+    const tomorrow = new Date('2026-11-05T15:00:00Z');
+    db.joinShul(outsider.id, shul.code, { emailEnabled: true, now: tomorrow });
+    assert.equal(drain(tomorrow).length, 2);
+    db.cancelJoinRequest(outsider.id, shul.id);
+
+    const friday = new Date('2026-11-06T15:00:00Z');
+    const sunday = new Date('2026-11-08T15:00:00Z');
+    db.joinShul(outsider.id, shul.code, { emailEnabled: true, now: friday });
+    assert.deepEqual(drain(friday), [], 'Emails wait through Shabbat');
+    db.decideJoinRequest(shul.id, admin.id, outsider.id, true);
+    assert.deepEqual(drain(sunday), [], 'An answered request is not emailed afterwards');
+
+    const { shulId, role, ...profile } = person(null, 'Signup');
+    db.createAccount({ ...profile, shulCode: shul.code }, 'hash', 'token', Date.now() + 1000, { emailEnabled: true, now: sunday });
+    assert.equal(drain(sunday).length, 2, 'Signing up with a private code also notifies administrators');
+});
+
+test('join and signup requests queue email through the API when email is available', async t => {
+    const { db, shul, admin, outsider } = community(t);
+    db.setShulPrivacy(shul.id, admin.id, true);
+    const app = createApp(db, { development: false, preview: false });
+    app.locals.mailer = { enabled: true, send: async () => ({ status: 'accepted', id: 'test' }) };
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => server.close()); await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const token = 'a'.repeat(64);
+    db.createSession(outsider.id, createHash('sha256').update(token).digest('hex'), Date.now() + 3600000);
+    const post = (path, body, cookie) => fetch(origin + path, { method: 'POST', body: JSON.stringify(body),
+        headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) } });
+    assert.equal((await post('/api/auth/join-shul', { shulCode: shul.code }, `gabbai_session=${token}`)).status, 202);
+    assert.equal((await post('/api/auth/register', { title: 'Mr.', firstName: 'New', lastName: 'Comer',
+        email: 'new@example.com', password: 'a long password', shulCode: shul.code })).status, 201);
+    const weekday = new Date('2030-01-02T15:00:00Z');
+    assert.equal(db.claimNotificationEmail(weekday).to, admin.email);
+    assert.match(db.claimNotificationEmail(weekday).text, /New Comer/);
+    assert.equal(db.claimNotificationEmail(weekday), null);
+});
