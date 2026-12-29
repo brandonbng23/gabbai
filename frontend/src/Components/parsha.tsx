@@ -1,12 +1,11 @@
 import { TrashIcon } from './trashIcon.tsx';
-import { LinkIcon } from './linkIcon.tsx';
+import { SefariaLinks } from './sefariaLinks.tsx';
 import React, { useState } from "react";
 import InfoIcon from "./infoTip.tsx";
 import AssignedReader from "./assignedReader.tsx";
 import { cancelReading } from '../api.ts';
 import { useReadingRemovalConfirmation } from './useReadingRemovalConfirmation.tsx';
 import { readingAnchor } from '../readingAnchor.ts';
-import { getSefariaLinks } from '../sefaria.ts';
 import { sameReading } from '../starredReadings.ts';
 import type { ReadingStarActions } from '../starredReadings.ts';
 import { ReadingStarButton } from './readingStarButton.tsx';
@@ -131,14 +130,7 @@ function Aliyah(props: Aliyah & ReadingActions & { shulId?: string; dateString: 
                     )}
                 </div>
                 <div className={`aliyah-verse-count${suffix}`}>{`${props.verseCount} verses`}</div>
-                <div className={`aliyah-verse-range${suffix}`}>
-                    {getSefariaLinks(props.psukim).map((link, index) => (
-                        <React.Fragment key={link.url}>
-                            {index > 0 && '; '}
-                            <a href={link.url} target="_blank" rel="noopener noreferrer"><LinkIcon />{link.text}</a>
-                        </React.Fragment>
-                    ))}
-                </div>
+                <div className={`aliyah-verse-range${suffix}`}><SefariaLinks psukim={props.psukim} /></div>
                 {props.note && <div className="aliyah-note" title={`From your shul: ${props.note}`}><strong>From your shul: </strong>{props.note}</div>}
             </div>
             {cancelError && <p className="schedule-cancel-error" role="alert">{cancelError}</p>}

@@ -1887,14 +1887,12 @@ h4 {
     font-weight: 700;
 }
 
-.aliyah-verse-range a,
-.aliyah-verse-range-hover a {
+.sefaria-link {
     color: inherit;
     text-decoration: none;
 }
 
-.aliyah-verse-range .link-icon,
-.aliyah-verse-range-hover .link-icon {
+.sefaria-link .link-icon {
     width: 1em;
     height: 1em;
     margin-right: 5px;

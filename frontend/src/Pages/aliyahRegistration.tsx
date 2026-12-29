@@ -8,6 +8,7 @@ import type { ParshaObj } from '../Components/parsha.tsx';
 import InfoIcon from '../Components/infoTip.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
+import { SefariaLinks } from '../Components/sefariaLinks.tsx';
 import { donationHighlightLink, RegistrationDonationBanner } from '../Components/donationHighlight.tsx';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
 import { settleChanges } from '../localFirst.ts';
@@ -193,6 +194,7 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
             {registered ? (
                 <section className="registration-details registration-success" aria-label="Registration complete">
                     <p role="status">You’re registered for {aliyahLabels[aliyah - 1]} of {parsha?.desc} on {parsha?.gregDate}.</p>
+                    {parsha && <p>Psukim: <SefariaLinks psukim={parsha.psukim[aliyah - 1]} /></p>}
                     <p>{emailNotice}</p>
                     <p>{memoryNotice}</p><a className="registration-back" href={user ? "/userReadings" : "/guest-readings"}>View My Readings</a>
                     <a className="registration-back" href={backUrl}>← Return to schedule</a>
@@ -229,7 +231,7 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
                                 <span className="registration-aliyah-label">{aliyahLabels[aliyah - 1]}</span>
                                 {englishLabels[aliyah - 1] && <InfoIcon message={englishLabels[aliyah - 1]} />}
                             </dd></div>
-                            <div><dt>Psukim</dt><dd>{parsha.psukim[aliyah - 1]}</dd></div>
+                            <div><dt>Psukim</dt><dd><SefariaLinks psukim={parsha.psukim[aliyah - 1]} /></dd></div>
                         </dl>
                         {shulName && <div className="registration-shul-banner">
                             <div className="registration-shul-row">
