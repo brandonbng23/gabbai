@@ -229,12 +229,15 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
                             <div><dt>Psukim</dt><dd>{parsha.psukim[aliyah - 1]}</dd></div>
                         </dl>
                         {shulName && <div className="registration-shul-banner">
-                            <div className="registration-shul-name">
-                                <ProfilePicture src={shulPictureUrl} name={shulName} square />
-                                <strong>{shulName}</strong>
+                            <div className="registration-shul-row">
+                                <div className="registration-shul-name">
+                                    <ProfilePicture src={shulPictureUrl} name={shulName} square />
+                                    <strong>{shulName}</strong>
+                                </div>
+                                {shulAddress && <div className="registration-shul-detail"><span>Address</span>{shulAddress}</div>}
+                                {torahServiceDay && torahServiceTime && <div className="registration-shul-detail"><span>Torah service</span>{formatTorahServiceTime(torahServiceDay, torahServiceTime)}</div>}
                             </div>
-                            {shulAddress && <div className="registration-shul-detail"><span>Address</span>{shulAddress}</div>}
-                            {torahServiceDay && torahServiceTime && <div className="registration-shul-detail"><span>Torah service</span>{formatTorahServiceTime(torahServiceDay, torahServiceTime)}</div>}
+                            {donationLink && donationSettings?.donationBannerEnabled !== false && canRegister && <RegistrationDonationBanner href={donationLink} settings={donationSettings} />}
                         </div>}
                     </section>
                     {canRegister && needsAuthentication && <AuthPage key={authMode} mode={authMode}
@@ -324,7 +327,6 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
                             {quotaError && <p role="status">{quotaError}</p>}
                             {policyError ? <p role="status">{policyError}</p> : emailPolicy && !emailPolicy.emailAvailable && <p>Email is currently unavailable. You can still register.</p>}
                         </section>
-                        {donationLink && donationSettings?.donationBannerEnabled !== false && canRegister && <RegistrationDonationBanner href={donationLink} settings={donationSettings} />}
                         <div className="registration-actions">
                           <p id="registration-status" role="status">
                             {locked ? 'Your shul has locked this aliyah. Choose another aliyah from the schedule.'

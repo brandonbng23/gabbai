@@ -363,10 +363,9 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
                 </div>)}
             </div> : variant === 'registration' ? <div className="skeleton-registration">
                 <div className="register-identity skeleton-card-content"><div className="skeleton-registration-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div><Block width="85%" className="skeleton-label" /></div>
-                <div className="registration-details"><Block width="150px" /><Details count={4} /><div className="registration-shul-banner" /></div>
+                <div className="registration-details"><Block width="150px" /><Details count={4} /><div className="registration-shul-banner"><div className="registration-shul-row" />{showDonation && <DonationBanner />}</div></div>
                 <div className="registration-details skeleton-card-content"><Block width="150px" />{guestRegistration ? <div className="skeleton-guest-fields"><div className="registration-names"><Details count={3} editable /></div><Details count={2} editable /></div> : <div className="skeleton-profile-summary"><Block width="48px" className="skeleton-avatar-small" /><div className="skeleton-card-content"><Block width="160px" /><Block width="220px" /></div></div>}</div>
                 <div className="skeleton-card-content"><Block width="150px" /><Block width="270px" /><Block width="220px" className="skeleton-label" /></div>
-                {showDonation && <DonationBanner />}
                 <div className="registration-actions"><Block width="260px" /><Block width="190px" className="skeleton-input" /></div>
             </div> : <div className="schedule">
                 <div className="schedule-toolbar"><Block width="180px" className="skeleton-input" /></div>
