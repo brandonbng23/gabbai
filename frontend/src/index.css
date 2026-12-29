@@ -6560,10 +6560,15 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     line-height: 1.5;
     text-align: center;
 }
-.registration-page .auth-page-inline { display: block; min-height: 0; padding: 0; margin-top: 24px; }
-.registration-page .auth-page-inline .auth-card { width: 100%; max-width: 640px; margin-inline: auto; }
-.registration-page .auth-page-inline #auth-heading { margin: 10px 0; font-size: 26px; }
+.registration-page .auth-page-inline { display: block; min-height: 0; padding: 0; margin-top: 24px; background: transparent; }
+.registration-page .auth-page-inline .auth-card { width: 100%; max-width: none; padding: clamp(16px, 2vw, 24px); border-radius: 15px; background: var(--registration-surface); box-shadow: none; }
+.registration-page .auth-page-inline #auth-heading { margin: 0 0 12px; color: var(--registration-text); font-size: 18px; font-weight: 650; }
+.registration-page .auth-page-inline .auth-card > p { margin: 0 0 20px; font-size: 14px; }
+.registration-page .auth-page-inline .auth-field :is(input, select) { border-radius: 9px; }
 .registration-page .auth-page-inline .auth-switch { margin-top: 22px; }
+@media (max-width: 620px) {
+    .registration-page .auth-page-inline :is(.auth-name-fields, .auth-pair) { grid-template-columns: minmax(0, 1fr); }
+}
 .registration-page .registration-details {
     width: 100%;
     padding: clamp(16px, 2vw, 24px);
