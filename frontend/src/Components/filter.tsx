@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { ReadingStarIcon } from './readingStarButton.tsx';
+import { PastReadingsConfirmation } from './pastReadingsConfirmation.tsx';
 
 interface FilterProps {
     nameFilter: string;
@@ -15,6 +17,8 @@ interface FilterProps {
     setEndDate: (date: string) => void;
     starredOnly: boolean;
     setStarredOnly: (starred: boolean) => void;
+    showPast: boolean;
+    setShowPast: (showPast: boolean) => void;
     showStarredFilter: boolean;
     starredFilterDisabled: boolean;
     yearFilterActive?: boolean;
@@ -52,10 +56,11 @@ function FilterField({ id, label, name, type, value, onChange, placeholder }: {
 
 export default function Filter({
     nameFilter, setNameFilter, dateFilter, setDateFilter, bookFilter, setBookFilter,
-    startDate, setStartDate, endDate, setEndDate, starredOnly, setStarredOnly, showStarredFilter, starredFilterDisabled, yearFilterActive = false, onClearYear,
+    startDate, setStartDate, endDate, setEndDate, starredOnly, setStarredOnly, showPast, setShowPast, showStarredFilter, starredFilterDisabled, yearFilterActive = false, onClearYear,
 }: FilterProps): JSX.Element {
     const [showAdvanced, setShowAdvanced] = useState(false);
-    const hasFilters = Boolean(nameFilter || dateFilter || startDate || endDate || bookFilter.length || starredOnly || yearFilterActive);
+    const [confirmingPast, setConfirmingPast] = useState(false);
+    const hasFilters = Boolean(nameFilter || dateFilter || startDate || endDate || bookFilter.length || starredOnly || showPast || yearFilterActive);
     const invalidRange = Boolean(startDate && endDate && startDate > endDate);
 
     function clearAdvancedFilters(): void {
@@ -69,6 +74,7 @@ export default function Filter({
         setNameFilter('');
         setDateFilter('');
         setStarredOnly(false);
+        setShowPast(false);
         clearAdvancedFilters();
     }
 
@@ -114,6 +120,11 @@ export default function Filter({
                             onClick={() => { setStartDate(endDate); setEndDate(startDate); }} />
                         <FilterField id="schedule-end" name="rangeFilterEnd" type="date"
                             label="To" value={endDate} onChange={setEndDate} />
+                        <button type="button" className="schedule-past-filter"
+                            aria-pressed={showPast} aria-haspopup={showPast ? undefined : 'dialog'}
+                            onClick={() => { if (showPast) setShowPast(false); else setConfirmingPast(true); }}>
+                            {showPast ? 'Hide Past Parshiyot' : 'Show Past Parshiyot'}
+                        </button>
                     </div>
                     <div className="divider" />
                     <div className="book-filter" role="group" aria-label="Filter by book or Yontif">
@@ -133,6 +144,11 @@ export default function Filter({
                     </div>
                 </div>
             )}
+
+            {confirmingPast && createPortal(<PastReadingsConfirmation onDecision={confirmed => {
+                setConfirmingPast(false);
+                if (confirmed) setShowPast(true);
+            }} />, document.body)}
 
             {invalidRange && (
                 <div className="range-error" role="alert">

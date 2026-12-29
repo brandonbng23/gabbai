@@ -7,6 +7,8 @@ import type { ParshaObj, ReadingActions } from '../Components/parsha.tsx';
 import { readingAnchor } from '../readingAnchor.ts';
 import { ShulIdentity } from '../Components/shulIdentity.tsx';
 import type { Settings } from '../api.ts';
+import { upcomingReadings } from '../scheduleFilters.ts';
+import { localToday } from '../scheduleHighlights.ts';
 
 export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSettings, readings, loading, error, ...actions }: {
     shulId?: string;
@@ -22,15 +24,16 @@ export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSet
     const tags: string[] = [];
     if (shulSettings) {
         const { a, triennial } = shulSettings;
-        tags.push(triennial.tri ? 'Triennial' : 'Annual', `${a} ${a === 1 ? 'Aliyah' : 'Aliyot'}`);
+        tags.push(triennial.tri ? 'Triennial' : 'Annual Maftir', `${a} ${a === 1 ? 'Aliyah' : 'Aliyot'}`);
         const maftir = triennial.triMaftir ? 'Triennial Maftir' : triennial.tradMaftir ? 'Traditional Maftir' : 'No Maftir';
         if (triennial.tri || maftir === 'No Maftir') tags.push(maftir);
     }
+    if (tags.length === 0) tags.push('Traditional Schedule');
 
     useEffect(() => {
         if (loading || error) return;
         function revealLinkedReading() {
-            const reading = readings.find(item => `#${encodeURIComponent(readingAnchor(item))}` === window.location.hash);
+            const reading = upcomingReadings(readings, localToday()).find(item => `#${encodeURIComponent(readingAnchor(item))}` === window.location.hash);
             if (reading) schedule.current?.revealReading(reading);
         }
         revealLinkedReading();

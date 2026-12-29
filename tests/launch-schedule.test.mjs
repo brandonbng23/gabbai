@@ -55,6 +55,28 @@ test('launch and full schedule offer separate views with working reading destina
         assert.doesNotMatch(html, /class="quick-start"|schedule-highlights/);
     });
 
+    await t.test('congregant schedules include today and future dates, excluding past cards, totals and years', t => {
+        t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 28, 12).getTime() });
+        const past = { ...reading, dateString: '2026-12-27', desc: 'Past Reading', hebrewYear: 5786 };
+        const today = { ...reading, dateString: '2026-12-28', desc: 'Today Reading', hebrewYear: 5787 };
+        const future = { ...reading, dateString: '2027-01-02', desc: 'Future Reading', hebrewYear: 5787 };
+        const readings = [past, today, future];
+        const html = render(SchedulePage, { ...common, shulName: 'Test Shul', readings });
+        assert.doesNotMatch(html, /Past Reading|id="schedule-year"/);
+        assert.match(html, /Today Reading/);
+        assert.match(html, /Future Reading/);
+        assert.match(html, /2 of 2 readings/);
+        const launch = render(LaunchPage, { ...common, readings, events: [], eventsLoading: false, eventsError: '' });
+        assert.doesNotMatch(launch, /Past Reading/);
+        assert.match(launch, /Today Reading/);
+        assert.match(launch, /Future Reading/);
+        assert.deepEqual(readings.map(item => item.desc), ['Past Reading', 'Today Reading', 'Future Reading']);
+        const empty = render(SchedulePage, { ...common, shulName: 'Test Shul', readings: [past] });
+        assert.match(empty, /0 of 0 readings/);
+        assert.match(empty, /Oy Gevalt!/);
+        assert.doesNotMatch(empty, /Past Reading/);
+    });
+
     await t.test('maftir tags describe triennial schedules and only flag disabled maftir for annual schedules', () => {
         for (const [tri, triMaftir, tradMaftir, expected] of [
             [true, true, false, 'Triennial Maftir'],
@@ -66,7 +88,7 @@ test('launch and full schedule offer separate views with working reading destina
             const html = render(SchedulePage, { ...common, shulName: 'Test Shul',
                 shulSettings: { a: 7, triennial: { tri, triMaftir, tradMaftir } } });
             const labels = [...html.matchAll(/<li>([^<]*)<\/li>/g)].map(match => match[1]);
-            assert.deepEqual(labels, [tri ? 'Triennial' : 'Annual', '7 Aliyot', ...(expected ? [expected] : [])]);
+            assert.deepEqual(labels, [tri ? 'Triennial' : 'Annual Maftir', '7 Aliyot', ...(expected ? [expected] : [])]);
         }
     });
 

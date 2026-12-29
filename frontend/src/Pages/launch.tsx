@@ -5,8 +5,10 @@ import type { ParshaObj } from '../Components/parsha.tsx';
 import { QuickStart } from '../Components/quickStart.tsx';
 import { ScheduleHighlights } from '../Components/scheduleHighlights.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
+import { upcomingReadings } from '../scheduleFilters.ts';
+import { localToday } from '../scheduleHighlights.ts';
 
-export default function LaunchPage({ firstName, shulId, donationUrl, donationSettings, readings, loading, error,
+export default function LaunchPage({ firstName, shulId, donationUrl, donationSettings, readings: publishedReadings, loading, error,
     currentUserId, significantParshiyot = [], events, eventsLoading, eventsError }: {
     firstName?: string;
     shulId?: string;
@@ -21,6 +23,7 @@ export default function LaunchPage({ firstName, shulId, donationUrl, donationSet
     eventsLoading: boolean;
     eventsError: string;
 }) {
+    const readings = upcomingReadings(publishedReadings, localToday());
     return <main className="schedule-page launch-page">
         <QuickStart firstName={firstName} readings={readings} loading={loading} error={error} shulId={shulId} />
         <div className="schedule-content">
