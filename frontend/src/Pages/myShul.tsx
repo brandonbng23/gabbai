@@ -35,7 +35,7 @@ export default function MyShul({ shul, events, eventsLoading, eventsError }: { s
             </section>
             <div className="my-shul-sections">
               <section className="my-shul-card" aria-labelledby="shul-contact-heading">
-                <h2 id="shul-contact-heading">Shul information</h2>
+                <h2 id="shul-contact-heading">Shul Information</h2>
                 <dl>
                 
                 <div className="shul-info">
@@ -76,7 +76,7 @@ export default function MyShul({ shul, events, eventsLoading, eventsError }: { s
                 </dl>
               </section>
               <section className="my-shul-card" aria-labelledby="shul-schedule-heading">
-                <h2 id="shul-schedule-heading">Reading preferences</h2>
+                <h2 id="shul-schedule-heading">Reading Preferences</h2>
                 <dl>
                 <div><dt>Hebrew Year</dt><dd>{shul.scheduleCalendar?.currentYear ?? settings.hebYear}</dd></div>
                 <div><dt>Calendar</dt><dd>{settings.il ? 'Israel' : 'Diaspora'}</dd></div>
