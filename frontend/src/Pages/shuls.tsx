@@ -63,6 +63,7 @@ export default function ShulSelectorPage({ user, onSelected }: { user: User; onS
                 <span className="shul-selector-role">Connect another community</span>
             </button></li>
         </ul>
+        <a className="shul-selector-browse" href="/browse">Browse Without Joining</a>
         {user.frozen && <p className="shul-selector-note">Connecting another shul is unavailable while your current membership is frozen. You can still select a connected shul.</p>}
         {switchingId && <span className="visually-hidden" role="status">Opening your shul…</span>}
         {connecting && createPortal(<ConnectShulDialog user={user} onClose={() => setConnecting(false)} onConnected={onSelected} />, document.body)}

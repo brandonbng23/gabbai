@@ -31,7 +31,7 @@ function QuickStartResult({ reading, shulId }: {
     </a>;
 }
 
-export function QuickStart({ firstName, readings, loading, error, shulId, shulName, shulPictureUrl }: {
+export function QuickStart({ firstName, readings, loading, error, shulId, shulName, shulPictureUrl, signedIn = false }: {
     firstName?: string;
     readings: ParshaObj[];
     loading: boolean;
@@ -39,6 +39,7 @@ export function QuickStart({ firstName, readings, loading, error, shulId, shulNa
     shulId?: string;
     shulName?: string;
     shulPictureUrl?: string;
+    signedIn?: boolean;
 }): JSX.Element {
     const searchId = useId();
     const resultsId = useId();
@@ -53,7 +54,7 @@ export function QuickStart({ firstName, readings, loading, error, shulId, shulNa
     const upcoming = upcomingAvailableReadings(readings, today);
     return (
         <section className="quick-start">
-            {shulId && shulName && <LaunchpadShulMenu shulId={shulId} name={shulName} pictureUrl={shulPictureUrl} />}
+            {shulId && shulName && <LaunchpadShulMenu shulId={shulId} name={shulName} pictureUrl={shulPictureUrl} signedIn={signedIn} />}
             <WelcomeBar fName={firstName} />
             <form className="reading-search quick-start-search" role="search" aria-label="Quick Start reading search"
                 onSubmit={event => event.preventDefault()}

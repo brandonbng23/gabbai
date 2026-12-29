@@ -52,6 +52,7 @@ export function NoShul({ user }: { user: User }) {
         <header className="account-page-header"><div>
             <h1>Find your community, {user.firstName}</h1>
             <p>Your account isn’t connected to a shul. Join your congregation or start a new shul using this account.</p>
+            <a className="no-shul-browse-link" href="/browse">Browse Without Joining</a>
         </div></header>
         <div className="account-page-content">
             <div className="no-shul-options">

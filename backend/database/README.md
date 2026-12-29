@@ -51,9 +51,12 @@ backend to loopback; browser API requests use the same-origin Vite proxy.
 
 The frontend loads the current user from `/api/me`, reads their assigned shul
 from `/api/shuls/:id`, and generates its schedule from saved settings. The user's
-membership selects their active shul. Without a current user, a `shul` URL
-parameter allows viewing that shul's public schedule and guest registration.
-Shul changes for signed-in users will belong in the future user settings page.
+membership selects their active shul. The public `/browse` page finds shuls by
+code, name, or location and links to their schedule and shul page using the
+`shul` URL parameter. These links work without an account and take precedence
+over a signed-in user's active shul for public viewing. Browsing does not create
+an account, add a membership, or change the account's selected shul. Account
+actions continue to require a session and the appropriate membership.
 My Shul displays the saved profile and reading preferences. The development
 user's first name appears in the greeting. The guest form starts blank so it
 does not accidentally submit the signed-in profile's email as a guest.
@@ -160,8 +163,9 @@ The frontend fetches the saved shul profile on page load, so refresh the page
 after updating a profile in the database. Editing the demo seed requires a server
 restart (or a Render redeploy) to apply its updated information.
 The demo user belongs to its own demo shul; unrelated users are never selected.
-The frontend still derives its shul only from that user's membership, with no
-shul selector or shul/year banner.
+The frontend initially displays that user's selected shul. The shul selector
+switches among connected shuls, while public links can display another shul
+without changing the selected membership.
 
 The preview database is separate from the normal application database. Free
 Render services have ephemeral storage, so demo data resets after restarts or

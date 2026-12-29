@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShulCodeField } from '../Components/shulCodeField.tsx';
-import type { KeyboardEvent, SubmitEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, SubmitEvent } from 'react';
 import { userTitles } from '../../../interfaces/titles.mts';
 import type { User } from '../../../interfaces/user.mts';
 import { ShulRegistrationReview } from '../Components/shulRegistrationReview.tsx';
@@ -17,9 +17,13 @@ function authReturnPath(value: string | null): string {
     } catch { return '/'; }
 }
 
-export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
+export function AuthPage({ mode, inline }: { mode: 'signin' | 'signup'; inline?: {
+    onModeChange: (mode: 'signin' | 'signup') => void;
+    shulCode?: string;
+    shulName?: string;
+} }) {
     const signup = mode === 'signup';
-    const newShul = signup && new URLSearchParams(window.location.search).get('shul') === 'new';
+    const newShul = !inline && signup && new URLSearchParams(window.location.search).get('shul') === 'new';
     const existingAccount = newShul && new URLSearchParams(window.location.search).get('account') === 'existing';
     const reviewingShul = existingAccount && new URLSearchParams(window.location.search).get('step') === 'review';
     const [shulDraft] = useState(() => {
@@ -27,7 +31,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     });
     const [account, setAccount] = useState<User | null>(null);
     const currentPath = window.location.pathname + window.location.search;
-    const next = authReturnPath(new URLSearchParams(window.location.search).get('next')
+    const next = authReturnPath(inline ? currentPath : new URLSearchParams(window.location.search).get('next')
         ?? (['/signin', '/signup'].includes(window.location.pathname.replace(/\/$/, '')) ? '/' : currentPath));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -155,13 +159,23 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
 
     if (reviewingShul) return <ShulRegistrationReview draft={shulDraft} account={account} accountError={error} />;
 
-    return <main className="auth-page">
-        <a className="auth-brand" href="/">Gabbai</a>
+    const Container = inline ? 'div' : 'main';
+    const Heading = inline ? 'h2' : 'h1';
+    function switchMode(event: MouseEvent<HTMLAnchorElement>): void {
+        if (!inline) return;
+        event.preventDefault();
+        inline.onModeChange(signup ? 'signin' : 'signup');
+    }
+
+    return <Container className={`auth-page${inline ? ' auth-page-inline' : ''}`}>
+        {!inline && <a className="auth-brand" href="/">Gabbai</a>}
         <section className={`auth-card${signup ? ' auth-card-signup' : ''}`} aria-labelledby="auth-heading">
             <span className="section-eyebrow">WELCOME TO GABBAI</span>
-            <h1 id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign In'}</h1>
+            <Heading id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign In'}</Heading>
             <p className={newShul ? 'auth-shul-intro' : undefined}>{existingAccount ? 'Enter your shul details, then review the changes using your existing account.'
                 : newShul ? 'Add your congregation and create your administrator account. You’ll receive a shul code to share with your members.'
+                : inline ? signup ? `Create an account${inline.shulName ? ` and connect to ${inline.shulName}` : ''}, then review and confirm your reading.`
+                    : 'Sign in to use your saved profile. You’ll return to this reading to confirm your registration.'
                 : signup ? 'Enter your shul code or search for your congregation to get started.' : 'Your shul, readings, and preferences in one place.'}</p>
             <form onSubmit={submit} onKeyDown={navigateFields}>
                 <fieldset disabled={busy}>
@@ -174,7 +188,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                                 <h2 className="auth-section-heading">Your administrator account</h2>
                                 <button type="submit" name="accountAction" value="existing" formNoValidate className="auth-demo-button auth-existing-account">Use My Existing Account</button>
                             </>}
-                        </> : <ShulCodeField />}
+                        </> : inline?.shulCode ? <input type="hidden" name="shulCode" value={inline.shulCode} /> : <ShulCodeField />}
                         {!existingAccount && <div className="auth-name-fields">
                             <div className="auth-field"><label htmlFor="auth-title">Title</label>
                                 <select id="auth-title" name="title" autoComplete="honorific-prefix" required defaultValue="">
@@ -207,7 +221,9 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                     </>}
                     {error && <p className="auth-error" role="alert">{error}</p>}
                     <button className="auth-submit" type="submit">{busy ? newShul ? 'Registering Shul…' : signup ? 'Creating Account…' : 'Signing In…' : existingAccount ? 'Continue to Review' : newShul ? 'Register Shul & Create Account' : signup ? 'Create Account' : 'Sign In'}</button>
-                    {!signup && demoAvailable && <div className="auth-demo-signin">
+                    {!signup && !newShul && <p className="auth-switch">New to Gabbai? <a href={otherUrl} onClick={switchMode}>Create an account</a></p>}
+                    {!inline && !newShul && <div className="auth-guest-browse"><a href="/browse">Browse as Guest</a><span>View a shul’s schedule and page without an account.</span></div>}
+                    {!inline && !signup && demoAvailable && <div className="auth-demo-signin">
                         <span>Explore with the demo account</span>
                         <button type="button" className="auth-demo-button" onClick={() => { void signinDemo(); }}>
                             {demoBusy ? 'Signing In to Demo…' : 'Sign In to Demo'}
@@ -216,8 +232,8 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
                     {busy && <span className="visually-hidden" role="status">{signup ? 'Creating your account' : 'Signing in'}</span>}
                 </fieldset>
             </form>
-            {!newShul && <p className="auth-switch">{signup ? 'Already have an account?' : 'New to Gabbai?'} <a href={otherUrl}>{signup ? 'Sign In' : 'Create an account'}</a></p>}
+            {signup && !newShul && <p className="auth-switch">Already have an account? <a href={otherUrl} onClick={switchMode}>Sign In</a></p>}
         </section>
-        <p className="auth-switch auth-shul-registration">{newShul ? 'Joining an existing shul?' : 'Setting up your congregation?'} <a href={newShul ? `/signup?${new URLSearchParams({ next })}` : '/signup?shul=new'}>{newShul ? 'Join your shul' : 'Register your shul'}</a></p>
-    </main>;
+        {!inline && <p className="auth-switch auth-shul-registration">{newShul ? 'Joining an existing shul?' : 'Setting up your congregation?'} <a href={newShul ? `/signup?${new URLSearchParams({ next })}` : '/signup?shul=new'}>{newShul ? 'Join your shul' : 'Register your shul'}</a></p>}
+    </Container>;
 }

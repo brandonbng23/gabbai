@@ -9,7 +9,7 @@ import { upcomingReadings } from '../scheduleFilters.ts';
 import { localToday } from '../scheduleHighlights.ts';
 
 export default function LaunchPage({ firstName, shulId, shulName, shulPictureUrl, donationUrl, donationSettings, readings: publishedReadings, loading, error,
-    currentUserId, significantParshiyot = [], events, eventsLoading, eventsError }: {
+    currentUserId, signedIn = Boolean(currentUserId), significantParshiyot = [], events, eventsLoading, eventsError }: {
     firstName?: string;
     shulId?: string;
     shulName?: string;
@@ -20,6 +20,7 @@ export default function LaunchPage({ firstName, shulId, shulName, shulPictureUrl
     loading: boolean;
     error: string | null;
     currentUserId?: string;
+    signedIn?: boolean;
     significantParshiyot?: SignificantPortion[];
     events: ShulEvent[];
     eventsLoading: boolean;
@@ -28,7 +29,7 @@ export default function LaunchPage({ firstName, shulId, shulName, shulPictureUrl
     const readings = upcomingReadings(publishedReadings, localToday());
     return <main className="schedule-page launch-page">
         <QuickStart firstName={firstName} readings={readings} loading={loading} error={error} shulId={shulId}
-            shulName={shulName} shulPictureUrl={shulPictureUrl} />
+            shulName={shulName} shulPictureUrl={shulPictureUrl} signedIn={signedIn} />
         <div className="schedule-content">
             {loading ? <LoadingSkeleton variant="highlights" />
                 : error ? <p className="page-message" role="alert">{error}</p>

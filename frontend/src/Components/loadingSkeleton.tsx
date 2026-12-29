@@ -1,4 +1,4 @@
-type SkeletonVariant = 'shuls' | 'launch' | 'quick-start' | 'highlights' | 'events' | 'schedule' | 'profile' | 'settings' | 'shul-management' | 'user-settings' | 'user-readings' | 'reading-cards' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients' | 'security' | 'notifications' | 'shul-search';
+type SkeletonVariant = 'browse' | 'shuls' | 'launch' | 'quick-start' | 'highlights' | 'events' | 'schedule' | 'profile' | 'settings' | 'shul-management' | 'user-settings' | 'user-readings' | 'reading-cards' | 'shul' | 'registration' | 'users' | 'readings' | 'messages' | 'message-view' | 'message-thread' | 'message-recipients' | 'security' | 'notifications' | 'shul-search';
 
 function Block({ width = '100%', className = '' }: { width?: string; className?: string }) {
     return <span className={`skeleton-block ${className}`} style={{ width }} />;
@@ -257,6 +257,11 @@ function ShulInformation() {
 }
 
 export function LoadingSkeleton({ variant = 'schedule', page = false, showDonation = false, guestRegistration = false }: { variant?: SkeletonVariant; page?: boolean; showDonation?: boolean; guestRegistration?: boolean }) {
+    if (page && variant === 'browse') return <main className="shul-selector-page guest-browse-page skeleton-state" role="status" aria-label="Loading shul finder" aria-busy="true">
+        <span className="visually-hidden">Loading shul finder…</span>
+        <header className="shul-selector-heading skeleton-card-content" aria-hidden="true"><Block width="280px" className="skeleton-page-title" /><Block width="320px" /></header>
+        <div className="guest-browse-panel skeleton-card-content" aria-hidden="true"><Block width="100px" className="skeleton-label" /><div className="skeleton-actions">{Array.from({ length: 4 }, (_, index) => <Block width="48px" className="skeleton-input" key={index} />)}</div><Block width="200px" /><Block className="skeleton-input" /></div>
+    </main>;
     if (page && variant === 'shuls') return <main className="shul-selector-page skeleton-state" role="status" aria-label="Loading your shuls" aria-busy="true">
         <span className="visually-hidden">Loading your shuls…</span>
         <header className="shul-selector-heading skeleton-card-content" aria-hidden="true"><Block width="280px" className="skeleton-page-title" /></header>
@@ -296,7 +301,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
             <section className="message-view"><LoadingSkeleton variant="message-view" /></section>
         </div>
     </main>;
-    const label = ({ shuls: 'your shuls', launch: 'Launchpad', 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
+    const label = ({ browse: 'shul finder', shuls: 'your shuls', launch: 'Launchpad', 'quick-start': 'upcoming readings', highlights: 'highlights', events: 'events', schedule: 'schedule', profile: 'user profile', settings: 'shul settings', 'shul-management': 'shul management', 'user-settings': 'user settings', 'user-readings': 'user readings', 'reading-cards': 'readings', security: 'password settings', notifications: 'communication settings', 'shul-search': 'matching shuls', shul: 'shul information',
         registration: 'registration details', users: 'shul users', readings: 'readings', messages: 'messages', 'message-view': 'message', 'message-thread': 'conversation', 'message-recipients': 'recipients' })[variant];
     const settingsPage = page && ['profile', 'settings', 'shul-management', 'user-settings', 'user-readings'].includes(variant);
     return <div className={`skeleton-state skeleton-state-${variant}${settingsPage ? ' account-page' : ''}${variant === 'shul' ? ' my-shul-page' : ''}`}
@@ -310,7 +315,7 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
                     {['user-settings', 'settings', 'shul-management'].includes(variant) && <Block width="320px" />}
                 </div>
             </div>}
-            {variant === 'shuls' ? <LoadingSkeleton page variant="shuls" /> : variant === 'launch' ? <><UpcomingReadings /><Highlights /></> : variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
+            {variant === 'browse' ? <LoadingSkeleton page variant="browse" /> : variant === 'shuls' ? <LoadingSkeleton page variant="shuls" /> : variant === 'launch' ? <><UpcomingReadings /><Highlights /></> : variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
                 : variant === 'security' ? <Security /> : variant === 'notifications' ? <Notifications />
                 : variant === 'shul-search' ? <div className="auth-shul-search-skeleton"><Block width="75%" /><Block width="50%" className="skeleton-label" /></div>
                 : variant === 'reading-cards' ? <div className="user-readings-list">{Array.from({ length: 3 }, (_, index) => <ReadingCardPlaceholder key={index} />)}</div>

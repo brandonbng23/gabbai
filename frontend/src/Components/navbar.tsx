@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../api.js";
 import { ProfilePicture } from "./profilePicture";
 
-function Navbar({ user }: { user: User | null }): React.JSX.Element {
+function Navbar({ user, selectedShulId }: { user: User | null; selectedShulId?: string }): React.JSX.Element {
     const [signingOut, setSigningOut] = useState(false);
     const [error, setError] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
@@ -27,7 +27,7 @@ function Navbar({ user }: { user: User | null }): React.JSX.Element {
         };
     }, [accountOpen]);
     const next = window.location.pathname + window.location.search;
-    const shulId = user?.shulId ?? new URLSearchParams(window.location.search).get('shul');
+    const shulId = selectedShulId ?? user?.shulId ?? new URLSearchParams(window.location.search).get('shul');
     const homeUrl = shulId ? `/?${new URLSearchParams({ shul: shulId })}` : '/';
     const signinUrl = `/signin?${new URLSearchParams({ next })}`;
     async function signout() {

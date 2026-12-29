@@ -3,14 +3,15 @@ import React from "react";
 import type { User } from '../api.js';
 import { scheduleHref } from '../readingAnchor.ts';
 
-function Aside({ user, collapsed, onToggle }: {
+function Aside({ user, selectedShulId, collapsed, onToggle }: {
     user: User | null;
+    selectedShulId?: string;
     collapsed: boolean;
     onToggle: () => void;
 }): React.JSX.Element {
-    const role = user?.role;
-    const withoutShul = Boolean(user && !user.shulId);
-    const shulId = user?.shulId ?? new URLSearchParams(window.location.search).get('shul') ?? undefined;
+    const role = !selectedShulId || selectedShulId === user?.shulId ? user?.role : undefined;
+    const withoutShul = Boolean(user && !user.shulId && !selectedShulId);
+    const shulId = selectedShulId ?? user?.shulId ?? new URLSearchParams(window.location.search).get('shul') ?? undefined;
 
     const items = [
         {text: withoutShul ? "Find a Shul" : "Launchpad",
@@ -28,11 +29,11 @@ function Aside({ user, collapsed, onToggle }: {
          link: scheduleHref(shulId),
          active: window.location.pathname.replace(/\/$/, '') === '/schedule',
         },
-        {text: "My Shul",
+        {text: user && (!selectedShulId || selectedShulId === user.shulId) ? "My Shul" : "Shul",
          icon: (
             <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path d="M16 80c0-35.3 28.7-64 64-64s64 28.7 64 64l0 32-128 0 0-32zm0 368l0-288 128 0 126.2-84.2c10.7-7.2 24.8-7.2 35.5 0l126.2 84.2 128 0 0 288c0 35.3-28.7 64-64 64L80 512c-35.3 0-64-28.7-64-64zM560 112l-128 0 0-32c0-35.3 28.7-64 64-64s64 28.7 64 64l0 32zM224 384l0 80 128 0 0-80c0-35.3-28.7-64-64-64s-64 28.7-64 64zm64-152a40 40 0 1 0 0-80 40 40 0 1 0 0 80z"/></svg>
          ),
-         link: '/shul',
+         link: shulId ? `/shul?${new URLSearchParams({ shul: shulId })}` : '/shul',
          active: window.location.pathname.replace(/\/$/, '') === '/shul',
         },
         {text: "My Readings",
@@ -50,6 +51,9 @@ function Aside({ user, collapsed, onToggle }: {
          active: window.location.pathname.replace(/\/$/, '') === '/messages',
         }
     ]
+    if (!user) items.push({ text: 'Find a Shul', link: '/browse',
+        active: window.location.pathname.replace(/\/$/, '') === '/browse',
+        icon: <svg className="sidebar-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></svg> });
 
     return (
             <aside className="sidebar" id="app-sidebar" aria-label="Main navigation">
@@ -62,12 +66,13 @@ function Aside({ user, collapsed, onToggle }: {
                     <span className="sidebar-text">Collapse</span>
                 </button>
                 <div className="sidebar-top">
-                        {items.filter(i => !withoutShul || !['My Shul', 'Schedule'].includes(i.text)).map(i => (
+                        {items.filter(i => (!withoutShul || !['My Shul', 'Schedule'].includes(i.text))
+                            && (Boolean(user) || !['/userReadings', '/messages'].includes(i.link))).map(i => (
                             <SidebarItem key={i.text} text={i.text} icon={i.icon} link={i.link} active={i.active} />
                         ))}
                 </div>
 
-                <div className="sidebar-bottom">
+                {user && <div className="sidebar-bottom">
                     <>
                         <div className="divider"></div>
 
@@ -89,7 +94,7 @@ function Aside({ user, collapsed, onToggle }: {
                             </a>
                         </div>
                     </>
-                </div>
+                </div>}
             </aside> 
     )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ProfilePicture } from './profilePicture.tsx';
 
-export function LaunchpadShulMenu({ shulId, name, pictureUrl }: { shulId: string; name: string; pictureUrl?: string }) {
+export function LaunchpadShulMenu({ shulId, name, pictureUrl, signedIn = false }: { shulId: string; name: string; pictureUrl?: string; signedIn?: boolean }) {
     const [open, setOpen] = useState(false);
     const container = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
@@ -39,7 +39,7 @@ export function LaunchpadShulMenu({ shulId, name, pictureUrl }: { shulId: string
         </button>
         {open && <div ref={menu} id={id} className="launchpad-shul-dropdown" role="menu" aria-label={name}>
             <a role="menuitem" href={`/shul?${new URLSearchParams({ shul: shulId })}`}>View Shul</a>
-            <a role="menuitem" href="/shuls">Switch Shuls</a>
+            <a role="menuitem" href={signedIn ? '/shuls' : '/browse'}>Switch Shuls</a>
         </div>}
     </div>;
 }

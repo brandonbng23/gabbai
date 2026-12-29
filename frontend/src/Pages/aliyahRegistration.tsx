@@ -9,9 +9,12 @@ import InfoIcon from '../Components/infoTip.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import { donationHighlightLink, RegistrationDonationBanner } from '../Components/donationHighlight.tsx';
+import { AuthPage } from './auth.tsx';
 
 interface RegistrationProps {
     shulId?: string;
+    shulCode?: string;
+    shulName?: string;
     donationUrl?: string;
     donationSettings?: DonationDisplaySettings;
     schedule: ParshaObj[];
@@ -23,9 +26,12 @@ interface RegistrationProps {
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', "Revi'i", 'Chamishi', 'Shishi', "Shvi'i", 'Maftir', 'Haftarah'];
 const englishLabels = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'];
 
-export default function AliyahRegistration({ shulId, donationUrl, donationSettings, schedule, loading, error, user }: RegistrationProps) {
+export default function AliyahRegistration({ shulId, shulCode, shulName, donationUrl, donationSettings, schedule, loading, error, user }: RegistrationProps) {
     const donationLink = donationHighlightLink(shulId, donationUrl);
-    const [mode, setMode] = useState<'profile' | 'guest'>('profile');
+    const [selectedMode, setMode] = useState<'profile' | 'guest' | null>(null);
+    const mode = selectedMode ?? (user ? 'profile' : 'guest');
+    const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+    const needsAuthentication = mode === 'profile' && !user;
     const [submitting, setSubmitting] = useState(false);
     const [registered, setRegistered] = useState(false);
     const [registrationError, setRegistrationError] = useState('');
@@ -170,13 +176,13 @@ export default function AliyahRegistration({ shulId, donationUrl, donationSettin
             ) : (
                 <>
                     {canRegister && <div className="register-identity">
-                        <div className={`register-switch${useProfile ? '' : ' register-switch-guest'}`}>
+                        <div className={`register-switch${mode === 'profile' ? '' : ' register-switch-guest'}`}>
                             <div className="register-switch-options" role="group" aria-label="Registration method">
-                                <button type="button" disabled={submitting || !user} aria-pressed={useProfile}
-                                    className={`register-option${useProfile ? ' register-option-focus' : ''}`}
+                                <button type="button" disabled={submitting} aria-pressed={mode === 'profile'}
+                                    className={`register-option${mode === 'profile' ? ' register-option-focus' : ''}`}
                                     onClick={() => selectMode('profile')}>Register with Profile</button>
-                                <button type="button" disabled={submitting} aria-pressed={!useProfile}
-                                    className={`register-option${useProfile ? '' : ' register-option-focus'}`}
+                                <button type="button" disabled={submitting} aria-pressed={mode === 'guest'}
+                                    className={`register-option${mode === 'guest' ? ' register-option-focus' : ''}`}
                                     onClick={() => selectMode('guest')}>Register as Guest</button>
                             </div>
                         </div>
@@ -196,6 +202,9 @@ export default function AliyahRegistration({ shulId, donationUrl, donationSettin
                             <div><dt>Psukim</dt><dd>{parsha.psukim[aliyah - 1]}</dd></div>
                         </dl>
                     </section>
+                    {canRegister && needsAuthentication && <AuthPage key={authMode} mode={authMode}
+                        inline={{ onModeChange: setAuthMode, shulCode, shulName }} />}
+                    <div hidden={needsAuthentication}>
                     <form id="guest-registration" onSubmit={submitRegistration} aria-busy={submitting}>
                         {canRegister && useProfile && user && (
                             <section className="registration-details" aria-labelledby="profile-heading">
@@ -273,6 +282,7 @@ export default function AliyahRegistration({ shulId, donationUrl, donationSettin
                             aria-describedby="registration-status">{submitting ? 'Registering…' : 'Confirm registration'}</button>}
                         </div>
                     </form>
+                    </div>
                 </>
             )}
         </main>
