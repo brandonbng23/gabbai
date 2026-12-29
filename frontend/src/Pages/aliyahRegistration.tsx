@@ -9,6 +9,7 @@ import InfoIcon from '../Components/infoTip.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import { donationHighlightLink, RegistrationDonationBanner } from '../Components/donationHighlight.tsx';
+import { formatTorahServiceTime } from '../torahServiceTime.ts';
 import { AuthPage } from './auth.tsx';
 import { readGuestMemory, rememberReading, updateGuestMemory } from '../guestMemory.ts';
 
@@ -16,6 +17,10 @@ interface RegistrationProps {
     shulId?: string;
     shulCode?: string;
     shulName?: string;
+    shulPictureUrl?: string;
+    shulAddress?: string;
+    torahServiceDay?: string;
+    torahServiceTime?: string;
     donationUrl?: string;
     donationSettings?: DonationDisplaySettings;
     schedule: ParshaObj[];
@@ -27,7 +32,7 @@ interface RegistrationProps {
 const aliyahLabels = ['Rishon', 'Sheni', 'Shlishi', "Revi'i", 'Chamishi', 'Shishi', "Shvi'i", 'Maftir', 'Haftarah'];
 const englishLabels = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'];
 
-export default function AliyahRegistration({ shulId, shulCode, shulName, donationUrl, donationSettings, schedule, loading, error, user }: RegistrationProps) {
+export default function AliyahRegistration({ shulId, shulCode, shulName, shulPictureUrl, shulAddress, torahServiceDay, torahServiceTime, donationUrl, donationSettings, schedule, loading, error, user }: RegistrationProps) {
     const donationLink = donationHighlightLink(shulId, donationUrl);
     const [remembered] = useState(() => readGuestMemory(undefined, user?.id));
     const [rememberDetails, setRememberDetails] = useState(remembered?.rememberDetails ?? true);
@@ -223,6 +228,14 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, donatio
                             </dd></div>
                             <div><dt>Psukim</dt><dd>{parsha.psukim[aliyah - 1]}</dd></div>
                         </dl>
+                        {shulName && <div className="registration-shul-banner">
+                            <div className="registration-shul-name">
+                                <ProfilePicture src={shulPictureUrl} name={shulName} square />
+                                <strong>{shulName}</strong>
+                            </div>
+                            {shulAddress && <div className="registration-shul-detail"><span>Address</span>{shulAddress}</div>}
+                            {torahServiceDay && torahServiceTime && <div className="registration-shul-detail"><span>Torah service</span>{formatTorahServiceTime(torahServiceDay, torahServiceTime)}</div>}
+                        </div>}
                     </section>
                     {canRegister && needsAuthentication && <AuthPage key={authMode} mode={authMode}
                         inline={{ onModeChange: setAuthMode, shulCode, shulName }} />}

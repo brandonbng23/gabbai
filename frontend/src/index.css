@@ -6500,6 +6500,55 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     color: var(--registration-accent);
     font-family: inherit;
 }
+.registration-shul-banner {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 16px 20px;
+    min-height: 90px;
+    padding: 16px;
+    border: 1px solid #504f52;
+    border-radius: 10px;
+    background: linear-gradient(115deg, #303c48, #302f30 75%);
+}
+.registration-shul-name {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+.registration-shul-banner .profile-picture {
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
+}
+.registration-shul-banner strong {
+    min-width: 0;
+    color: var(--registration-text);
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.3;
+}
+.registration-shul-detail {
+    /* Top-align so labels stay level when a value wraps; the padding centers one-line values on the logo. */
+    align-self: start;
+    padding-top: 7px;
+    min-width: 0;
+    color: var(--registration-text);
+    font-size: 15px;
+    line-height: 1.5;
+}
+/* Centering the third block in its column nudges it right; the first two keep their positions. */
+.registration-shul-detail:nth-child(3) {
+    justify-self: center;
+}
+.registration-shul-detail > span {
+    display: block;
+    color: var(--registration-muted);
+    font-size: 13px;
+    font-weight: 700;
+}
 .registration-page .registration-header {
     margin: 20px 0 28px;
 }
@@ -6704,6 +6753,15 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     .registration-page .registration-names,
     .registration-page .registration-details dl {
         grid-template-columns: minmax(0, 1fr);
+    }
+    .registration-shul-banner {
+        grid-auto-flow: row;
+    }
+    .registration-shul-detail {
+        padding-top: 0;
+    }
+    .registration-shul-detail:nth-child(3) {
+        justify-self: start;
     }
     .registration-page .registration-actions {
         align-items: flex-start;
