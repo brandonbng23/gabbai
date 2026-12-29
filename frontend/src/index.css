@@ -7761,3 +7761,17 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .pending-joins h2 { display: block; height: auto; margin: 0; padding: 0; border: 0; color: #f6f5f7; font: 650 18px/1.4 Fustat, sans-serif; }
 .no-shul-page .pending-joins { width: auto; margin: 0 0 24px; }
 .private-shul-page .guest-browse-actions { max-width: 420px; margin: 0 auto; }
+
+.shul-info {
+    display: flex;
+    flex-direction: row;
+
+    svg {
+        fill: #bdbcc4;
+
+        width: 15px;
+        height: 15px;
+
+        margin-right: 10px;
+    }
+}
