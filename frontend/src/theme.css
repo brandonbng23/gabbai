@@ -77,31 +77,6 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%234d4c53' stroke-width='1.5'/%3E%3C/svg%3E");
 }
 
-.theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    margin-right: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--text-primary);
-    cursor: pointer;
-}
-
-.theme-toggle:hover {
-    background: var(--tint-accent-strong);
-    color: var(--text-accent);
-}
-
-.theme-toggle:focus-visible {
-    outline: 2px solid var(--border-accent);
-    outline-offset: 2px;
-}
-
 .navbar-account-dropdown > .theme-menu-item {
     display: flex;
     align-items: center;

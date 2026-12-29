@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { getTheme, setTheme } from '../theme.ts';
 
-/** Switches light mode on and off: a labelled row inside a menu, or an icon on its own. */
-export function ThemeToggle({ inMenu = false }: { inMenu?: boolean }): React.JSX.Element {
+/** Switches light mode on and off, as a labelled row inside the account menu. */
+export function ThemeToggle(): React.JSX.Element {
     const [theme, setCurrentTheme] = useState(getTheme);
     const isLight = theme === 'light';
     const label = isLight ? 'Dark mode' : 'Light mode';
@@ -14,9 +14,9 @@ export function ThemeToggle({ inMenu = false }: { inMenu?: boolean }): React.JSX
     }
 
     return (
-        <button type="button" className={inMenu ? 'theme-menu-item' : 'theme-toggle'} aria-label={label} title={label} onClick={toggle}>
+        <button type="button" className="theme-menu-item" aria-label={label} title={label} onClick={toggle}>
             {isLight ? <MoonIcon /> : <SunIcon />}
-            {inMenu && <span>{label}</span>}
+            <span>{label}</span>
         </button>
     );
 }
