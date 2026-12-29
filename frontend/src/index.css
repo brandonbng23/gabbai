@@ -180,7 +180,7 @@ body {
 .sidebar {
     font-family: Fustat;
     color: var(--text-sidebar);
-    background-color: var(--surface-sidebar);
+    background-color: light-dark(#d9eafa, #262626);
 
     position: fixed;
     top: 77px;
@@ -224,7 +224,7 @@ body {
 }
 
 .divider {
-    border-bottom: .5px solid light-dark(#bcbcbc, #676767);
+    border-bottom: .5px solid light-dark(#a3c3e0, #676767);
     width: 75%;
     margin: .3rem auto;
 }
@@ -259,18 +259,18 @@ body {
 .sidebar-link svg {
     width: 31px;
     height:31px;
-    background: light-dark(#eaf1f8, rgb(56, 56, 56));
+    background: light-dark(#b5d7f5, rgb(56, 56, 56));
     padding: 5px;
     border-radius: 4px;
 }
 
 .sidebar-link.active svg,
 .sidebar-bottom-link[aria-current="page"] svg {
-    fill: light-dark(#1470b2, #66B1F2);
+    fill: light-dark(#0f5f9a, #66B1F2);
 }
 
 .sidebar-link.active svg {
-    background: light-dark(#eaf1f8, rgb(56, 56, 56));
+    background: light-dark(#b5d7f5, rgb(56, 56, 56));
     height: 33px;
     width: 33px;
 }
@@ -286,21 +286,21 @@ body {
 }
 
 .sidebar-link.active {
-    background: light-dark(#eaf1f8, rgb(56, 56, 56));
+    background: light-dark(#b5d7f5, rgb(56, 56, 56));
 }
 
 .sidebar-link.active:hover svg {
-    background: light-dark(#dfe9f3, rgb(67, 67, 67));
+    background: light-dark(#c7e0f7, rgb(67, 67, 67));
 }
 
 .sidebar-link:hover {
-    background: light-dark(#dfe9f3, rgb(67, 67, 67));
+    background: light-dark(#c7e0f7, rgb(67, 67, 67));
 }
 
 .sidebar-bottom-link {
     color: var(--text-sidebar);
     fill: var(--text-sidebar);
-    background: light-dark(#f3f5f8, #161616);
+    background: light-dark(#e6f1fb, #161616);
     font-size: medium;
     font-weight: 300;
     text-decoration: none;
@@ -316,7 +316,7 @@ body {
     height: 20px;
 }
 .sidebar-bottom-link:hover {
-    background: light-dark(#eaf1f8, rgb(56, 56, 56));
+    background: light-dark(#c7e0f7, rgb(56, 56, 56));
 }
 
 .sidebar-text {
