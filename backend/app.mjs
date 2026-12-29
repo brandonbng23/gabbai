@@ -31,6 +31,15 @@ export function createApp(database, {
 
     app.use(express.json({ limit: '2mb' }));
     installAuthentication(app, database, { development, preview, fallbackUserId, clock: () => app.locals.scheduleClock() });
+    // Every route for a private shul is closed to people who are not its members.
+    const privateShulError = { privateShul: true, error: 'This shul is private. Only approved members can view it.' };
+    const canViewShul = (req, shul) => !shul?.isPrivate || Boolean(req.currentUserId && database.getUser(req.currentUserId, shul.id));
+    app.use('/api/shuls/:id', (req, res, next) => {
+        // Pictures use unguessable shul IDs and appear in members' lists and messages.
+        if (req.method === 'GET' && req.path === '/picture') return next();
+        if (canViewShul(req, database.getShul(req.params.id))) return next();
+        return res.set('Cache-Control', 'no-store').status(403).json(privateShulError);
+    });
     installEventRoutes(app, database);
     installAnalyticsRoutes(app, database);
     installMessaging(app, database);
@@ -76,7 +85,7 @@ export function createApp(database, {
     });
 
     app.get("/api/shuls", (_req, res) => {
-        res.json(app.locals.database.listShuls().map(({ id, name }) => ({ id, name })));
+        res.json(app.locals.database.listShuls().filter(shul => !shul.isPrivate).map(({ id, name }) => ({ id, name })));
     });
 
     app.get('/api/shuls/search', (req, res) => {
@@ -85,7 +94,7 @@ export function createApp(database, {
         const terms = req.query.q.trim().toLocaleLowerCase().split(/\s+/);
         const matches = database.listShuls().filter(shul => {
             const description = `${shul.name} ${shul.address}`.toLocaleLowerCase();
-            return terms.every(term => description.includes(term));
+            return !shul.isPrivate && terms.every(term => description.includes(term));
         });
         return res.json(matches.slice(0, 20).map(({ id, name, address, code }) => ({ id, name, address, code })));
     });
@@ -94,7 +103,7 @@ export function createApp(database, {
         try {
             const shul = database.getShulByCode(req.params.code);
             if (!shul) return res.status(404).json({ error: 'No shul matches that code.' });
-            return res.json({ id: shul.id, name: shul.name });
+            return res.json({ id: shul.id, name: shul.name, ...(shul.isPrivate ? { isPrivate: true } : {}) });
         } catch (error) {
             if (error instanceof TypeError) return res.status(400).json({ error: error.message });
             return next(error);
@@ -183,6 +192,32 @@ export function createApp(database, {
             ({ id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen }) => ({ id, firstName, lastName, email, role, title, assignedReadings, frozen, ...(pictureUrl ? { pictureUrl } : {}) })
         ));
     });
+
+    function manageAccess(work) {
+        return (req, res, next) => {
+            res.set('Cache-Control', 'no-store');
+            if (!req.currentUserId) return res.status(401).json({ error: 'Sign in to manage who joins your shul.' });
+            try { return res.json(work(req)); }
+            catch (error) {
+                if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+                if (error.status) return res.status(error.status).json({ error: error.message });
+                return next(error);
+            }
+        };
+    }
+    app.patch('/api/shuls/:id/privacy', manageAccess(req => {
+        validateKeys(req.body, ['isPrivate'], 'shul privacy');
+        const shul = database.setShulPrivacy(req.params.id, req.currentUserId, req.body.isPrivate);
+        return { ...shul, scheduleCalendar: shulScheduleCalendar(database, shul.id, app.locals.scheduleClock()) };
+    }));
+    app.get('/api/shuls/:id/join-requests', manageAccess(req => database.listShulJoinRequests(req.params.id, req.currentUserId)));
+    app.post('/api/shuls/:id/join-requests/:userId', manageAccess(req => {
+        validateKeys(req.body, ['approve'], 'join request decision');
+        const user = database.decideJoinRequest(req.params.id, req.currentUserId, req.params.userId, req.body.approve);
+        if (!user) return { user: null };
+        const { id, firstName, lastName, email, role, title, pictureUrl, assignedReadings, frozen } = user;
+        return { user: { id, firstName, lastName, email, role, title, assignedReadings, frozen, ...(pictureUrl ? { pictureUrl } : {}) } };
+    }));
 
     app.get('/api/shuls/:id/users/:userId/profile', (req, res) => {
         res.set('Cache-Control', 'no-store');
@@ -515,7 +550,9 @@ export function createApp(database, {
         const shulId = req.query.shul;
         if (shulId !== undefined) {
             if (typeof shulId !== "string") return res.status(400).json({ error: "Invalid shul ID" });
-            if (!app.locals.database.getShul(shulId)) return res.status(404).json({ error: "Shul not found" });
+            const shul = database.getShul(shulId);
+            if (!shul) return res.status(404).json({ error: "Shul not found" });
+            if (!canViewShul(req, shul)) return res.status(403).json(privateShulError);
             if (req.query.preview !== undefined && !['true', 'false'].includes(req.query.preview))
                 return res.status(400).json({ error: 'Invalid schedule preview.' });
             const privatePreview = req.query.preview === 'true';

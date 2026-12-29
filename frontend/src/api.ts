@@ -159,6 +159,7 @@ export interface Shul extends ShulSummary, DonationDisplaySettings {
         years: Array<{ year: number; previewDate: string; congregationDate: string; status: 'published' | 'preview' | 'upcoming' }>;
     };
     code: string;
+    isPrivate: boolean;
     pictureUrl?: string;
     websiteUrl: string;
     donationUrl: string;
@@ -273,7 +274,10 @@ export async function disbandShul(id: string, name: string): Promise<void> {
 
 export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(path, { signal });
-    if (!response.ok) throw Object.assign(new Error('Unable to load your shul. Please try again.'), { status: response.status });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw Object.assign(new Error('Unable to load your shul. Please try again.'), { status: response.status, privateShul: failure?.privateShul === true });
+    }
     return response.json();
 }
 
@@ -284,7 +288,38 @@ export async function getCurrentUser(signal: AbortSignal): Promise<User | null> 
     return response.json();
 }
 
-export async function getConnectedShuls(signal: AbortSignal): Promise<{ activeShulId: string | null; memberships: ShulMembership[] }> {
+export interface PendingJoinRequest { shulId: string; shulName: string; createdAt: string }
+export interface JoinRequest { userId: string; title: string; firstName: string; lastName: string; email: string; createdAt: string }
+
+async function accessRequest(path: string, message: string, init: RequestInit): Promise<Response> {
+    const response = await fetch(path, { cache: 'no-store', ...init, ...(init.body ? { headers: { 'Content-Type': 'application/json' } } : {}) });
+    if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.error || message);
+    }
+    return response;
+}
+
+export async function updateShulPrivacy(shulId: string, isPrivate: boolean): Promise<Shul> {
+    return (await accessRequest(`/api/shuls/${encodeURIComponent(shulId)}/privacy`, 'Unable to change your shul’s privacy.',
+        { method: 'PATCH', body: JSON.stringify({ isPrivate }) })).json();
+}
+
+export async function getJoinRequests(shulId: string, signal: AbortSignal): Promise<JoinRequest[]> {
+    return (await accessRequest(`/api/shuls/${encodeURIComponent(shulId)}/join-requests`, 'Unable to load requests to join.', { signal })).json();
+}
+
+export async function decideJoinRequest(shulId: string, userId: string, approve: boolean): Promise<ShulUser | null> {
+    const response = await accessRequest(`/api/shuls/${encodeURIComponent(shulId)}/join-requests/${encodeURIComponent(userId)}`,
+        'Unable to update this request.', { method: 'POST', body: JSON.stringify({ approve }) });
+    return (await response.json()).user;
+}
+
+export async function cancelJoinRequest(shulId: string): Promise<void> {
+    await accessRequest(`/api/me/join-requests/${encodeURIComponent(shulId)}`, 'Unable to cancel this request.', { method: 'DELETE' });
+}
+
+export async function getConnectedShuls(signal: AbortSignal): Promise<{ activeShulId: string | null; memberships: ShulMembership[]; requests: PendingJoinRequest[] }> {
     const response = await fetch('/api/me/shuls', { signal, cache: 'no-store' });
     if (!response.ok) throw new Error('Unable to load your connected shuls.');
     return response.json();

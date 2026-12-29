@@ -166,7 +166,8 @@ export function installAuthentication(app, database, { development, preview, fal
         if (limited(req, res, 'join-shul', 10)) return;
         try {
             validateKeys(req.body, ['shulCode'], 'shul membership');
-            return res.json(sessionUser(database.joinShul(req.sessionUserId, req.body.shulCode)));
+            const result = database.joinShul(req.sessionUserId, req.body.shulCode);
+            return result.pending ? res.status(202).json(result) : res.json(sessionUser(result));
         } catch (error) { return failure(error, res, next); }
     });
 
@@ -174,7 +175,15 @@ export function installAuthentication(app, database, { development, preview, fal
         res.set('Cache-Control', 'no-store');
         if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to view your shuls.' });
         const user = database.getUser(req.sessionUserId);
-        return res.json({ activeShulId: user.shulId, memberships: database.listMemberships(user.id) });
+        return res.json({ activeShulId: user.shulId, memberships: database.listMemberships(user.id),
+            requests: database.listUserJoinRequests(user.id) });
+    });
+
+    app.delete('/api/me/join-requests/:shulId', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.sessionUserId) return res.status(401).json({ error: 'Sign in to manage your requests.' });
+        database.cancelJoinRequest(req.sessionUserId, req.params.shulId);
+        return res.status(204).end();
     });
 
     app.post('/api/auth/switch-shul', (req, res, next) => {

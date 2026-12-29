@@ -255,6 +255,24 @@ viewed or switched away from, but cannot make changes in that shul. The browser
 provides a shul picture menu on the Launchpad. Its Switch Shuls link opens
 `/shuls`, a picture-card selector with an Add a Shul connection dialog.
 
+Version 38 adds `shuls.is_private` and `shul_join_requests`. Shuls are public by
+default. For a private shul, a valid code only creates a request: `joinShul`
+returns `{ pending: true, shulId, shulName }` (HTTP 202), and signing up with the
+code creates an account with no shul plus a request. Active administrators change
+the setting with `PATCH /api/shuls/:id/privacy` (`{ isPrivate }`), list requests
+with `GET /api/shuls/:id/join-requests`, and answer them with
+`POST /api/shuls/:id/join-requests/:userId` (`{ approve }`). Approval adds a
+member; it selects the shul only when the person has no other. Requesters see
+their requests in `GET /api/me/shuls` and withdraw them with
+`DELETE /api/me/join-requests/:shulId`. Administrators can still create member
+accounts directly, and existing members are unaffected by the setting.
+
+Private shuls are left out of the public list and search. All of their
+`/api/shuls/:id` routes and schedule return 403 with `privateShul: true` to
+nonmembers, so guests cannot register. Only the shul picture stays reachable by
+its ID. Requests that are waiting when a shul becomes public remain until they are
+answered, withdrawn, or the person joins with the code.
+
 Guest registration requires a predefined title, first name, last name, and email.
 Hebrew name is optional; phone is not collected. Titles are shared between the
 form and backend in `interfaces/titles.mts`. Guests can be assigned as readers but

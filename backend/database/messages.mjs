@@ -298,6 +298,10 @@ export function createMessagingRepository(db, { transaction, getUser, getShul })
             if (!result.changes) fail(404, 'Message not found.');
             return { read: true };
         },
+        // Called inside a membership transaction, so the notice and the change commit together.
+        recordAccessNotice(shulId, { recipientIds, subject, body }) {
+            if (recipientIds.length) insert({ shulId, senderType: 'system', kind: 'confirmation', recipientIds, subject, body });
+        },
         // Called inside the registration transaction: booking and confirmation commit together.
         recordReadingConfirmation(shulId, { dateString, desc, aliyah, recipientIds }) {
             return insert({ shulId, senderType: 'system', kind: 'confirmation', recipientIds: [...new Set(recipientIds)],

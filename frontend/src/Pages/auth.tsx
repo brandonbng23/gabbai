@@ -152,7 +152,9 @@ export function AuthPage({ mode, inline }: { mode: 'signin' | 'signup'; inline?:
             if (newShul) {
                 try { clearShulRegistrationDraft(window.sessionStorage); } catch { /* Registration has already succeeded. */ }
             }
-            window.location.assign(newShul ? '/shulSettings' : next);
+            // A private shul's code creates the account but leaves it waiting for approval.
+            const waiting = signup && !newShul && !(await response.json()).shulId;
+            window.location.assign(newShul ? '/shulSettings' : waiting ? '/' : next);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Unable to sign in. Please try again.');
             setBusy(false);

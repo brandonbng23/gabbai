@@ -6,6 +6,7 @@ import Footer from "./Components/footer.tsx"
 import SchedulePage from "./Pages/schedule.tsx"
 import LaunchPage from "./Pages/launch.tsx"
 import ShulSelectorPage from './Pages/shuls.tsx';
+import PrivateShulPage from './Pages/privateShul.tsx';
 import BrowseShulsPage from './Pages/browseShuls.tsx';
 import GuestReadingsPage from './Pages/guestReadings.tsx';
 import { useGuestMemory } from './useGuestMemory.ts';
@@ -64,6 +65,7 @@ function App() {
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
     const withoutShul = Boolean(user && !user.shulId);
+    const [privateShul, setPrivateShul] = useState(false);
     const readingStars = useStarredReadings(user?.id, user?.shulId ?? undefined);
     const sync = useBackgroundSync(user?.id);
     const syncUserId = user?.id;
@@ -103,6 +105,7 @@ function App() {
     useEffect(() => {
         const controller = new AbortController();
         async function load() {
+            setPrivateShul(false);
             try {
                 const currentUser = await getCurrentUser(controller.signal);
                 if (controller.signal.aborted) return;
@@ -116,8 +119,9 @@ function App() {
                     return;
                 }
                 const profile = await getJson<Shul>(`/api/shuls/${encodeURIComponent(selected)}`, controller.signal).catch(failure => {
-                    // A shul that no longer exists should not stay in this browser's shortcuts.
-                    if (!controller.signal.aborted && failure?.status === 404) forgetShul(selected, undefined, currentUser?.id);
+                    // A shul that no longer exists, or is closed to this person, should not stay in this browser's shortcuts.
+                    if (!controller.signal.aborted && (failure?.status === 404 || failure?.privateShul)) forgetShul(selected, undefined, currentUser?.id);
+                    if (!controller.signal.aborted && failure?.privateShul) setPrivateShul(true);
                     throw failure;
                 });
                 if (controller.signal.aborted) return;
@@ -207,8 +211,8 @@ function App() {
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
               {sync.error ? <p className="membership-notice" role="alert">A recent change couldn’t be saved, so it was undone. {sync.error} <button type="button" className="sync-dismiss" onClick={sync.dismiss}>Dismiss</button></p>
                   : sync.waiting && <p className="membership-notice" role="status">Your latest changes are saved on this browser and will finish syncing when Gabbai can be reached.</p>}
-              {!loading && withoutShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
-              {!loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
+              {!loading && withoutShul && !privateShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
+              {!loading && privateShul ? <PrivateShulPage signedIn={Boolean(user)} /> : !loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
                 <AliyahRegistration key={`${user?.id ?? 'guest'}:${shulId ?? ''}`} shulId={shulId} shulCode={shul?.code} shulName={shul?.name} shulPictureUrl={shul?.pictureUrl} shulAddress={shul?.address} torahServiceDay={shul?.torahServiceDay} torahServiceTime={shul?.torahServiceTime} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
               ) : loading ? <LoadingSkeleton page variant={isBrowsePage ? 'browse' : isShulSelectorPage ? 'shuls' : isUserReadingsPage || isGuestReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
               : isGuestReadingsPage ? <GuestReadingsPage key={user?.id ?? "guest"} userId={user?.id} />

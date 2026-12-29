@@ -94,7 +94,7 @@ test('membership migration backfills existing profiles and connections persist a
     db.registerReading(first.id, { ...booking, readerId: user.id }, () => {});
     db.close();
     const legacy = new DatabaseSync(filename);
-    legacy.exec('DROP TRIGGER users_insert_membership; DROP TRIGGER users_update_membership; DROP TABLE shul_memberships; DELETE FROM schema_migrations WHERE version = 37');
+    legacy.exec('DROP TRIGGER users_insert_membership; DROP TRIGGER users_update_membership; DROP TABLE shul_memberships; DELETE FROM schema_migrations WHERE version >= 37');
     legacy.close();
     db = openDatabase(filename);
     assert.deepEqual(db.getUser(user.id), { ...user, assignedReadings: [booking] });

@@ -89,7 +89,7 @@ function decodeShul(row) {
     return { id: row.id, code: row.join_code, name: row.name, websiteUrl: row.website_url, donationUrl: row.donation_url, donationButtonText: row.donation_button_text,
         donationHeadline: row.donation_headline, donationMessage: row.donation_message,
         donationHighlightEnabled: Boolean(row.donation_highlight_enabled), donationBannerEnabled: Boolean(row.donation_banner_enabled),
-        email: row.email, phone: row.phone, address: row.address,
+        email: row.email, phone: row.phone, address: row.address, isPrivate: Boolean(row.is_private),
         torahServiceDay: row.torah_service_day, torahServiceTime: row.torah_service_time,
         ...(row.picture_version ? { pictureUrl: pictureUrl('shuls', row.id, row.picture_version) } : {}),
         settings: JSON.parse(row.settings_json), createdAt: row.created_at, updatedAt: row.updated_at };
@@ -129,7 +129,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = OFF');
         transaction(() => {
             const version = db.prepare('SELECT max(version) AS version FROM schema_migrations').get().version ?? 0;
-            if (version > 37) throw new Error('Database schema is newer than this application');
+            if (version > 38) throw new Error('Database schema is newer than this application');
             if (version < 1) {
                 db.exec(readFileSync(new URL('./migrations/001_profiles.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(1);
@@ -295,6 +295,12 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 db.exec(readFileSync(new URL('./migrations/037_multiple_shul_memberships.sql', import.meta.url), 'utf8'));
                 db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(37);
             }
+            if (version < 38) {
+                if (!db.prepare('PRAGMA table_info(shuls)').all().some(column => column.name === 'is_private'))
+                    db.exec('ALTER TABLE shuls ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0 CHECK (is_private IN (0, 1))');
+                db.exec(readFileSync(new URL('./migrations/038_private_shuls.sql', import.meta.url), 'utf8'));
+                db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(38);
+            }
         });
         if (rebuildUsers) db.exec('PRAGMA foreign_keys = ON');
     } catch (error) {
@@ -369,6 +375,21 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         if (tokenHash !== undefined)
             db.prepare('INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, id, expiresAt);
         return getUser(id);
+    }
+
+    function requestToJoin(user, shul) {
+        const added = db.prepare('INSERT OR IGNORE INTO shul_join_requests (shul_id, user_id) VALUES (?, ?)').run(shul.id, user.id);
+        if (!added.changes) return;
+        const admins = db.prepare("SELECT user_id FROM shul_memberships WHERE shul_id = ? AND role = 'admin' AND frozen = 0").all(shul.id);
+        recordAccessNotice(shul.id, { recipientIds: admins.map(row => row.user_id), subject: 'New request to join your shul',
+            body: `${user.firstName} ${user.lastName} (${user.email}) asked to join ${shul.name}. Approve or decline the request in Shul Management, under Requests to Join.` });
+    }
+
+    function requireShulAdmin(actorId, shulId) {
+        const actor = getUser(actorId);
+        if (!actor || actor.frozen || actor.role !== 'admin' || actor.shulId !== shulId)
+            throw Object.assign(new Error('Only this shul’s active administrators can manage who joins.'), { status: 403 });
+        return requireRecord(getShul(shulId), 'Shul');
     }
 
     function requireRecord(record, name) {
@@ -517,7 +538,7 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
         });
     }
 
-    const { recordReadingConfirmation, recordSystemNotification, ...messaging } = createMessagingRepository(db, { transaction, getUser, getShul });
+    const { recordReadingConfirmation, recordSystemNotification, recordAccessNotice, ...messaging } = createMessagingRepository(db, { transaction, getUser, getShul });
     const { recordRegistrationNotifications, ...notifications } = createNotificationRepository(db, { transaction, getUser, getShul, recordSystemNotification });
     messaging.purgeExpiredMessages();
     return {
@@ -635,7 +656,11 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
             return transaction(() => {
                 const shul = db.prepare('SELECT shul_id FROM shul_codes WHERE code = ?').get(normalizeShulCode(input.shulCode));
                 if (!shul) throw new TypeError('No shul matches that code. Check with your shul administrator.');
-                return insertAccount({ ...input, shulId: shul.shul_id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+                const target = getShul(shul.shul_id);
+                // A private shul's code only asks to join; the account has no shul until it is approved.
+                const user = insertAccount({ ...input, shulId: target.isPrivate ? null : target.id, role: 'member' }, passwordHash, tokenHash, expiresAt);
+                if (target.isPrivate) requestToJoin(user, target);
+                return user;
             });
         },
         createShulAccount(input, shulInput, passwordHash, tokenHash, expiresAt) {
@@ -665,8 +690,51 @@ export function openDatabase(filename = process.env.GABBAI_DATABASE_PATH || defa
                 if (!shul) throw new TypeError('No shul matches that code. Check the code or search for your shul.');
                 if (getUser(userId, shul.shul_id))
                     throw Object.assign(new Error('You are already connected to this shul. Select it in the shul switcher.'), { status: 409 });
-                db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(user.id, shul.shul_id);
-                return selectMembership(user.id, shul.shul_id);
+                const target = getShul(shul.shul_id);
+                if (target.isPrivate) {
+                    requestToJoin(user, target);
+                    return { pending: true, shulId: target.id, shulName: target.name };
+                }
+                db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(user.id, target.id);
+                db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(target.id, user.id);
+                return selectMembership(user.id, target.id);
+            });
+        },
+        setShulPrivacy(shulId, actorId, isPrivate) {
+            if (typeof isPrivate !== 'boolean') throw new TypeError('Choose private or public.');
+            return transaction(() => {
+                requireShulAdmin(actorId, shulId);
+                db.prepare("UPDATE shuls SET is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(Number(isPrivate), shulId);
+                return getShul(shulId);
+            });
+        },
+        listUserJoinRequests(userId) {
+            return db.prepare(`SELECT r.shul_id AS shulId, s.name AS shulName, r.created_at AS createdAt
+                FROM shul_join_requests r JOIN shuls s ON s.id = r.shul_id WHERE r.user_id = ? ORDER BY r.created_at, s.id`).all(userId).map(row => ({ ...row }));
+        },
+        cancelJoinRequest(userId, shulId) {
+            return db.prepare('DELETE FROM shul_join_requests WHERE user_id = ? AND shul_id = ?').run(userId, shulId).changes > 0;
+        },
+        listShulJoinRequests(shulId, actorId) {
+            requireShulAdmin(actorId, shulId);
+            return db.prepare(`SELECT u.id AS userId, u.title, u.first_name AS firstName, u.last_name AS lastName, u.email, r.created_at AS createdAt
+                FROM shul_join_requests r JOIN users u ON u.id = r.user_id WHERE r.shul_id = ? ORDER BY r.created_at, u.id`).all(shulId).map(row => ({ ...row }));
+        },
+        decideJoinRequest(shulId, actorId, userId, approve) {
+            if (typeof approve !== 'boolean') throw new TypeError('Approve or decline the request.');
+            return transaction(() => {
+                const shul = requireShulAdmin(actorId, shulId);
+                if (!db.prepare('DELETE FROM shul_join_requests WHERE shul_id = ? AND user_id = ?').run(shulId, userId).changes)
+                    throw Object.assign(new Error('This request was already handled or withdrawn.'), { status: 404 });
+                if (!approve) return null;
+                if (!getUser(userId, shulId)) {
+                    db.prepare("INSERT INTO shul_memberships (user_id, shul_id, role) VALUES (?, ?, 'member')").run(userId, shulId);
+                    // Only open the shul for someone who has none; never switch an active shul from here.
+                    if (!getUser(userId).shulId) selectMembership(userId, shulId);
+                    recordAccessNotice(shulId, { recipientIds: [userId], subject: 'Your request to join was approved',
+                        body: `You’re now a member of ${shul.name}. Choose it from Your Shuls to see its schedule and register for readings.` });
+                }
+                return getUser(userId, shulId);
             });
         },
         switchShul(userId, shulId) {

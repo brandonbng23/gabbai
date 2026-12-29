@@ -104,7 +104,7 @@ export function ShulCodeField({ idPrefix = 'auth' }: { idPrefix?: string } = {})
                     <span className="visually-hidden">Searching for shuls…</span>
                     <div aria-hidden="true"><LoadingSkeleton variant="shul-search" /></div>
                 </>}
-                {searchStatus === 'ready' && <span>{matches.length ? `${matches.length === 20 ? 'First 20' : matches.length} matching shuls. Select yours below.` : 'No shuls found. Try another name or city.'}</span>}
+                {searchStatus === 'ready' && <span>{matches.length ? `${matches.length === 20 ? 'First 20' : matches.length} matching shuls. Select yours below.` : 'No shuls found. Try another name or city. Private shuls aren’t listed, so ask yours for its code.'}</span>}
                 {searchStatus === 'error' && <span>Unable to search. <button type="button" className="auth-shul-search-toggle" onClick={() => {
                     setSearchStatus('loading');
                     setRetry(attempt => attempt + 1);

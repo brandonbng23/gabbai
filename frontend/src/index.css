@@ -5174,7 +5174,7 @@ body:has(.content-window-with-sidebar, .content-window-schedule, .shul-selector-
 .connect-shul-dialog { width: min(520px, calc(100% - 32px)); }
 .connect-shul-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .connect-shul-dialog .auth-code-slots { justify-content: flex-start; }
-.connect-shul-dialog h3 { margin: 20px 0 10px; font-size: 20px; }
+.connect-shul-dialog h3 { margin: 20px 0 10px; color: #f6f5f7; font-size: 20px; }
 .connect-shul-dialog .connect-shul-error { margin-top: 16px; color: #f5b1b1; }
 .confirmation-dialog-actions .connect-shul-confirm { border-color: #8bc8ff; background: #8bc8ff; color: #1a2a3e; }
 .confirmation-dialog-actions .connect-shul-confirm:hover { background: #b9dfff; }
@@ -7736,3 +7736,19 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 .guest-recent-shuls li a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 12px 16px; border: 1px solid #504f52; border-radius: 9px; color: #f6f5f7; text-decoration: none; background: #302f30; }
 .guest-recent-shuls li span { flex: 0 0 auto; color: #8bc8ff; font-size: 12px; }
 .guest-memory-readings-link { display: block; padding: 12px; text-align: center; color: #8bc8ff; font-size: 14px; }
+
+/* Private shuls: the setting, requests awaiting an administrator, and the requester's own list. */
+[aria-labelledby="shul-privacy-heading"] .donation-visibility-toggle { margin-top: 16px; }
+.shul-privacy-description { max-width: none; margin: 12px 0 0; color: var(--settings-muted); font: 400 14px/1.6 Fustat, sans-serif; }
+.shul-privacy-error { margin: 12px 0 0; color: #f5b1b1; font-size: 14px; }
+.join-requests ul, .pending-joins ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.join-requests li, .pending-joins li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 14px 0; border-top: 1px solid #504f52; }
+.join-requests li > div:first-child, .pending-joins li > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.join-requests li span, .pending-joins li span { color: #bdbcc4; font-size: 13px; }
+.join-request-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.join-requests .join-request-actions .submit-btn { margin: 0; }
+.join-requests .join-requests-empty { margin: 14px 0 0; color: var(--settings-muted); font-size: 14px; }
+.pending-joins { width: min(100%, 640px); margin: 0 auto 28px; padding: 20px 24px 8px; border: 1px solid #504f52; border-radius: 12px; text-align: left; }
+.pending-joins h2 { display: block; height: auto; margin: 0; padding: 0; border: 0; color: #f6f5f7; font: 650 18px/1.4 Fustat, sans-serif; }
+.no-shul-page .pending-joins { width: auto; margin: 0 0 24px; }
+.private-shul-page .guest-browse-actions { max-width: 420px; margin: 0 auto; }

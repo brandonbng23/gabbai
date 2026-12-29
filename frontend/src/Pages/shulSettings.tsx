@@ -17,6 +17,7 @@ import type { CountDrafts, ReadingDrafts, OccasionDrafts, ReaderDrafts, NoteDraf
 import { UserCard } from "../Components/userCard.tsx";
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { UserEditor } from '../Components/userEditor.tsx';
+import { JoinRequests, ShulPrivacy } from '../Components/shulPrivacy.tsx';
 import { MemberCreator } from '../Components/memberCreator.tsx';
 import InfoIcon  from "../Components/infoTip.tsx"
 import NotificationSettings from '../Components/notificationSettings.tsx';
@@ -705,6 +706,10 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
         }
     }
 
+    // Shown under both Users and Privacy; only the visible view mounts it, so each visit loads the current requests.
+    const joinRequests = <JoinRequests key={`requests-${shul.id}`} shul={shul} disabled={busy || usersLoading || Boolean(usersError)}
+        onApproved={user => setUsers(previous => [...previous.filter(item => item.id !== user.id), user])} />;
+
     function ChangeLog({ changes }: { changes: string[] }): React.JSX.Element {
         return (
             <div className="change-log">
@@ -1373,6 +1378,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                         <div className="settings-section-header">
                             <div><h2 id="permissions-heading">Users &amp; Permissions</h2><p>Guests, members, and administrators of {shul.name}. Frozen accounts can sign in and view the app, but cannot register or make account changes.</p></div>
                         </div>
+                        {view === 'management' && joinRequests}
                         <MemberCreator key={shul.id} shulId={shul.id} disabled={busy || usersLoading || Boolean(usersError)}
                             onBusyChange={setCreatingMember} onCreated={user => {
                                 setUsers(previous => [...previous, user]);
@@ -1528,6 +1534,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                     </section>
                     </div>
                     <div className="shul-admin-view" hidden={view !== 'settings'}>
+                    <ShulPrivacy key={shul.id} shul={shul} onSaved={onSaved}>{view === 'settings' && joinRequests}</ShulPrivacy>
                     <NotificationSettings shulId={shul.id} />
                     </div>
                     <div className="shul-admin-view" hidden={view !== 'management'}>
