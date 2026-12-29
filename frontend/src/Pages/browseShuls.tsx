@@ -4,7 +4,7 @@ import type { Shul } from '../api.ts';
 import { ShulCodeField } from '../Components/shulCodeField.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import { scheduleHref } from '../readingAnchor.ts';
-import { rememberShul } from '../guestMemory.ts';
+import { forgetShul, rememberShul } from '../guestMemory.ts';
 import { useGuestMemory } from '../useGuestMemory.ts';
 
 export default function BrowseShulsPage({ userId }: { userId?: string }) {
@@ -33,8 +33,8 @@ export default function BrowseShulsPage({ userId }: { userId?: string }) {
 
     return <main className="shul-selector-page guest-browse-page">
         <header className="shul-selector-heading">
-            <h1>Browse as Guest</h1>
-            <p>Find a shul by code, name, or location. No account needed.</p>
+            <h1>{userId ? 'Browse Shuls' : 'Browse as Guest'}</h1>
+            <p>Find a shul by code, name, or location.{!userId && ' No account needed.'}</p>
         </header>
         <section className="guest-browse-panel" aria-label="Find a shul to browse">
             {!shul ? <form onSubmit={event => { void find(event); }}><fieldset disabled={busy}>
@@ -57,7 +57,10 @@ export default function BrowseShulsPage({ userId }: { userId?: string }) {
         <section className="guest-recent-shuls" aria-labelledby="recent-shuls-heading">
             {memory.shuls.length > 0 && <><h2 id="recent-shuls-heading">Recent Shuls</h2>
                 <p>Remembered on this browser.</p>
-                <ul>{memory.shuls.map(item => <li key={item.id}><a href={scheduleHref(item.id)}>{item.name}<span>View Schedule →</span></a></li>)}</ul></>}
+                <ul>{memory.shuls.map(item => <li key={item.id}><a href={scheduleHref(item.id)}>{item.name}<span>View Schedule →</span></a>
+                    <button type="button" className="guest-memory-forget" aria-label={`Forget ${item.name}`} onClick={() => {
+                        if (!forgetShul(item.id, undefined, userId)) setError('This browser could not forget that shul.');
+                    }}>Forget</button></li>)}</ul></>}
             <a className="guest-memory-readings-link" href="/guest-readings">{userId ? 'Local Memory' : 'My Readings & Local Memory'}</a>
         </section>
     </main>;

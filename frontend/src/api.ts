@@ -99,36 +99,6 @@ export async function getMessageCounts(signal: AbortSignal): Promise<MessageCoun
     return response.json();
 }
 
-export async function markMessageRead(messageId: string): Promise<void> {
-    const response = await fetch(`/api/me/messages/${encodeURIComponent(messageId)}/read`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-    });
-    if (!response.ok) {
-        const failure = await response.json().catch(() => null);
-        throw new Error(failure?.error || 'Unable to mark the message as read. Please try again.');
-    }
-}
-
-export async function markMessageUnread(messageId: string): Promise<void> {
-    await updateMessageStatus(messageId, 'unread', {});
-}
-
-export async function setMessageTrash(messageId: string, trashed: boolean): Promise<void> {
-    await updateMessageStatus(messageId, 'trash', { trashed });
-}
-
-async function updateMessageStatus(messageId: string, action: 'unread' | 'trash', body: object): Promise<void> {
-    const response = await fetch(`/api/me/messages/${encodeURIComponent(messageId)}/${action}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-        const failure = await response.json().catch(() => null);
-        throw new Error(failure?.error || 'Unable to update the message. Please try again.');
-    }
-}
-
 export interface ReadingCountChange {
     dateString: string;
     desc: string;
@@ -246,17 +216,6 @@ export type { User, ShulUser, UserReading, UserViewProfile, GuestReading } from 
 
 export type UserProfile = Pick<User, 'title' | 'firstName' | 'lastName' | 'hebrewName' | 'email' | 'phone'>;
 
-export async function saveSignificantPortions(portions: import('../../interfaces/significantPortions.mts').SignificantPortion[]): Promise<User> {
-    const response = await fetch('/api/me/significant-portions', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ portions }),
-    });
-    if (!response.ok) {
-        const failure = await response.json().catch(() => null);
-        throw new Error(failure?.error || 'Unable to save significant parshiyot.');
-    }
-    return response.json();
-}
-
 export async function updateCurrentUser(changes: Partial<UserProfile> & { picture?: string | null }): Promise<User> {
     const response = await fetch('/api/me', {
         method: 'PATCH',
@@ -314,7 +273,7 @@ export async function disbandShul(id: string, name: string): Promise<void> {
 
 export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(path, { signal });
-    if (!response.ok) throw new Error('Unable to load your shul. Please try again.');
+    if (!response.ok) throw Object.assign(new Error('Unable to load your shul. Please try again.'), { status: response.status });
     return response.json();
 }
 

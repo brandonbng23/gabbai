@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GUEST_MEMORY_KEY, clearGuestMemory, readGuestMemory, readingKey, rememberReading, rememberShul, updateGuestMemory } from '../frontend/src/guestMemory.ts';
+import { GUEST_MEMORY_KEY, clearGuestMemory, forgetShul, readGuestMemory, readingKey, rememberReading, rememberShul, setRememberDetails, updateGuestMemory } from '../frontend/src/guestMemory.ts';
 
 function storage() {
     const values = new Map();
@@ -99,4 +99,31 @@ test('member profile refresh replaces only that community snapshot and excludes 
     assert.equal(values.length, 3);
     assert.equal('reader' in values[0], false);
     assert.equal('password' in values[0], false);
+});
+
+test('a recent shul is forgotten alone, for one owner, keeping its confirmations and stars', () => {
+    const local = storage();
+    for (const owner of [undefined, 'member']) {
+        rememberShul({ id: 'first', name: 'First' }, local, owner);
+        rememberShul({ id: 'second', name: 'Second' }, local, owner);
+    }
+    rememberReading(reading, local);
+    updateGuestMemory(memory => ({ ...memory, stars: [reading] }), local);
+    assert.equal(forgetShul('first', local), true);
+    assert.deepEqual(readGuestMemory(local).shuls.map(item => item.id), ['second']);
+    assert.equal(readGuestMemory(local).readings.length, 1);
+    assert.equal(readGuestMemory(local).stars.length, 1);
+    assert.equal(readGuestMemory(local, 'member').shuls.length, 2);
+});
+
+test('turning off remembered details erases them, and turning it back on does not restore them', () => {
+    const local = storage();
+    updateGuestMemory(memory => ({ ...memory, emailConfirmation: false,
+        details: { title: '', firstName: 'A', lastName: 'Guest', hebrewName: '', email: 'a@example.com' } }), local);
+    setRememberDetails(false, local);
+    assert.equal(local.getItem(GUEST_MEMORY_KEY).includes('a@example.com'), false);
+    setRememberDetails(true, local);
+    assert.equal(readGuestMemory(local).rememberDetails, true);
+    assert.equal(readGuestMemory(local).details, undefined);
+    assert.equal(readGuestMemory(local).emailConfirmation, false);
 });

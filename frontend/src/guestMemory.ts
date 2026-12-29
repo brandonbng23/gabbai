@@ -80,6 +80,12 @@ export function clearGuestMemory(storage: StorageLike | undefined = browserStora
 export function rememberShul(shul: RecentShul, storage: StorageLike | undefined = browserStorage(), userId?: string): boolean {
     return updateGuestMemory(memory => ({ ...memory, shuls: [shul, ...memory.shuls.filter(item => item.id !== shul.id)].slice(0, 12) }), storage, userId);
 }
+export function forgetShul(shulId: string, storage: StorageLike | undefined = browserStorage(), userId?: string): boolean {
+    return updateGuestMemory(memory => ({ ...memory, shuls: memory.shuls.filter(item => item.id !== shulId) }), storage, userId);
+}
+export function setRememberDetails(rememberDetails: boolean, storage: StorageLike | undefined = browserStorage(), userId?: string): boolean {
+    return updateGuestMemory(memory => ({ ...memory, rememberDetails, details: rememberDetails ? memory.details : undefined }), storage, userId);
+}
 export function rememberReading(value: RememberedReading, storage: StorageLike | undefined = browserStorage(), userId?: string): boolean {
     return updateGuestMemory(memory => ({ ...memory,
         readings: [value, ...memory.readings.filter(item => readingKey(item) !== readingKey(value))].slice(0, 200) }), storage, userId);

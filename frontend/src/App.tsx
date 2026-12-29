@@ -9,7 +9,7 @@ import ShulSelectorPage from './Pages/shuls.tsx';
 import BrowseShulsPage from './Pages/browseShuls.tsx';
 import GuestReadingsPage from './Pages/guestReadings.tsx';
 import { useGuestMemory } from './useGuestMemory.ts';
-import { cacheMemberReadings, readingKey, rememberShul, updateGuestMemory } from './guestMemory.ts';
+import { cacheMemberReadings, forgetShul, readingKey, rememberShul, updateGuestMemory } from './guestMemory.ts';
 import { useShulEvents } from './shulEvents.ts';
 import AliyahRegistration from "./Pages/aliyahRegistration.tsx"
 import type { ParshaObj } from "./Components/parsha.tsx"
@@ -25,6 +25,8 @@ import { getCurrentUser, getJson } from "./api.js"
 import type { Shul, User } from "./api.js"
 import { installSessionHistoryGuard } from './sessionHistory.ts';
 import { useStarredReadings } from './starredReadings.ts';
+import type { StarTarget } from './starredReadings.ts';
+import { subscribeToSync, useBackgroundSync, withPendingPortions } from './localFirst.ts';
 
 function App() {
     useEffect(() => installSessionHistoryGuard(window, document.body), []);
@@ -63,6 +65,16 @@ function App() {
     }
     const withoutShul = Boolean(user && !user.shulId);
     const readingStars = useStarredReadings(user?.id, user?.shulId ?? undefined);
+    const sync = useBackgroundSync(user?.id);
+    const syncUserId = user?.id;
+    useEffect(() => syncUserId ? subscribeToSync(event => {
+        if (event.userId !== syncUserId || event.outcome !== 'rejected' || event.change?.kind !== 'significant-portions') return;
+        // The database refused this change, so show what it still has.
+        getCurrentUser(new AbortController().signal)
+            .then(current => setUser(previous => previous && current?.id === previous.id
+                ? { ...previous, settings: { ...previous.settings, significantPortions: current.settings.significantPortions } } : previous))
+            .catch(() => { /* The next page load shows the saved copy. */ });
+    }) : undefined, [syncUserId]);
     const guestMemory = useGuestMemory();
     const [guestStarError, setGuestStarError] = useState('');
     const isRegistrationPage = window.location.pathname.replace(/\/$/, "") === "/registration";
@@ -94,7 +106,7 @@ function App() {
             try {
                 const currentUser = await getCurrentUser(controller.signal);
                 if (controller.signal.aborted) return;
-                setUser(currentUser);
+                setUser(currentUser && withPendingPortions(currentUser));
                 if (isAuthPage || isShulSelectorPage || isBrowsePage || isGuestReadingsPage) return;
                 const requestedShul = needsSchedule || isShulPage || isRegistrationPage
                     ? new URLSearchParams(window.location.search).get('shul') : null;
@@ -103,9 +115,13 @@ function App() {
                     if (isRegistrationPage && !currentUser) throw new Error('Open a reading registration link to choose a shul and aliyah.');
                     return;
                 }
-                const profile = await getJson<Shul>(`/api/shuls/${encodeURIComponent(selected)}`, controller.signal);
+                const profile = await getJson<Shul>(`/api/shuls/${encodeURIComponent(selected)}`, controller.signal).catch(failure => {
+                    // A shul that no longer exists should not stay in this browser's shortcuts.
+                    if (!controller.signal.aborted && failure?.status === 404) forgetShul(selected, undefined, currentUser?.id);
+                    throw failure;
+                });
                 if (controller.signal.aborted) return;
-                setUser(currentUser);
+                setUser(currentUser && withPendingPortions(currentUser));
                 setShul(profile);
                 rememberShul({ id: profile.id, name: profile.name }, undefined, currentUser?.id);
                 if (currentUser?.shulId === profile.id) cacheMemberReadings(currentUser.id, 'profile', currentUser.assignedReadings.map(reading => ({
@@ -168,6 +184,12 @@ function App() {
         if (user) updateGuestMemory(memory => ({ ...memory, readings: memory.readings.filter(reading => reading.shulId !== shulId || keepReading(reading)) }), undefined, user.id);
     }
 
+    function starSnapshot(target: StarTarget) {
+        const reading = schedule.find(item => item.dateString === target.dateString && item.desc === target.desc);
+        return { ...target, shulId: target.shulId ?? shul?.id ?? '', shulName: shul?.name ?? '', gregDate: reading?.gregDate,
+            hDate: reading?.hDate, psukim: reading?.psukim[target.aliyah - 1], verseCount: reading?.verseCounts[target.aliyah - 1] };
+    }
+
     if (isAuthPage) return <AuthPage key={authPath} mode={authPath === '/signup' ? 'signup' : 'signin'} />;
     if (!loading && !error && !user && !isRegistrationPage && !isBrowsePage && !isGuestReadingsPage
         && (!shul || isUserSettingsPage || isShulSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage)) return <AuthPage mode="signin" />;
@@ -183,6 +205,8 @@ function App() {
               {!isShulSelectorPage && !isBrowsePage && <Aside user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
             <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isGuestReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
+              {sync.error ? <p className="membership-notice" role="alert">A recent change couldn’t be saved, so it was undone. {sync.error} <button type="button" className="sync-dismiss" onClick={sync.dismiss}>Dismiss</button></p>
+                  : sync.waiting && <p className="membership-notice" role="status">Your latest changes are saved on this browser and will finish syncing when Gabbai can be reached.</p>}
               {!loading && withoutShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
               {!loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
                 <AliyahRegistration key={`${user?.id ?? 'guest'}:${shulId ?? ''}`} shulId={shulId} shulCode={shul?.code} shulName={shul?.name} shulPictureUrl={shul?.pictureUrl} shulAddress={shul?.address} torahServiceDay={shul?.torahServiceDay} torahServiceTime={shul?.torahServiceTime} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
@@ -200,7 +224,7 @@ function App() {
               : isUserSettingsPage ? (
                 user ? <>
                     {!user.shulId && new URLSearchParams(window.location.search).get('disbanded') === '1' && <p className="page-message" role="status">Your shul has been disbanded. Your account and preferences are still available. <a href="/signup?shul=new&account=existing">Start a new shul</a></p>}
-                    <UserSettings key={user.id} user={user} shul={shul} onSaved={updated => { if (contextVersion.current === shulSelectionVersion) setUser(updated); }}
+                    <UserSettings key={user.id} user={user} shul={shul} onSaved={updated => { if (contextVersion.current === shulSelectionVersion) setUser(withPendingPortions(updated)); }}
                         onReadingCancelled={handleReadingCancelled} />
                 </> : <p className="page-message" role="alert">Sign in to view your preferences.</p>
               )
@@ -227,16 +251,14 @@ function App() {
                   currentUserId={viewingOwnShul ? user?.id : undefined} onReadingCancelled={handleReadingCancelled}
                   {...(!user ? { starredReadings: guestMemory.stars, starError: guestStarError,
                     onReadingStarred: async (target, starred) => {
-                        const targetShul = target.shulId ?? shul.id;
-                        const reading = schedule.find(item => item.dateString === target.dateString && item.desc === target.desc);
-                        const snapshot = { ...target, shulId: targetShul, shulName: shul.name, gregDate: reading?.gregDate,
-                            hDate: reading?.hDate, psukim: reading?.psukim[target.aliyah - 1], verseCount: reading?.verseCounts[target.aliyah - 1] };
+                        const snapshot = starSnapshot(target);
                         if (!updateGuestMemory(memory => ({ ...memory, stars: [...memory.stars.filter(item => readingKey(item) !== readingKey(snapshot)), ...(starred ? [snapshot] : [])].slice(-200) }))) {
                             setGuestStarError('This browser could not save your star.');
                             throw new Error('This browser could not save your star.');
                         }
                         setGuestStarError('');
-                    } } : viewingOwnShul ? readingStars : {})} localMemory={!user} />
+                    } } : viewingOwnShul ? { ...readingStars,
+                    onReadingStarred: (target, starred) => readingStars.onReadingStarred!(starSnapshot(target), starred) } : {})} localMemory={!user} />
               : <main className="page-message"><h1>Page not found</h1><a href="/">Go to Launchpad</a></main>}
             </div>
         </div>

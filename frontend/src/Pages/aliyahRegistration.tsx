@@ -10,6 +10,7 @@ import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import { donationHighlightLink, RegistrationDonationBanner } from '../Components/donationHighlight.tsx';
 import { formatTorahServiceTime } from '../torahServiceTime.ts';
+import { settleChanges } from '../localFirst.ts';
 import { AuthPage } from './auth.tsx';
 import { readGuestMemory, rememberReading, updateGuestMemory } from '../guestMemory.ts';
 
@@ -119,6 +120,8 @@ export default function AliyahRegistration({ shulId, shulCode, shulName, shulPic
         setSubmitting(true);
         setRegistrationError('');
         try {
+            // Registering clears a matching star, so earlier star changes must arrive first.
+            if (user) await settleChanges(user.id);
             const result = await registerForReading(shulId, parsha, aliyah, details, requestConfirmationEmail);
             if (details || user) {
                 const reader = details ?? user!;

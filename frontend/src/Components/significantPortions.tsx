@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ParshaRemovalConfirmation } from './parshaRemovalConfirmation.tsx';
 import { PortionTypeahead } from './portionTypeahead.tsx';
 import type { SubmitEvent } from 'react';
-import { saveSignificantPortions } from '../api.ts';
+import { saveLocally } from '../localFirst.ts';
 import type { User } from '../api.ts';
 import { significantPortionLimit, validateSignificantPortions } from '../../../interfaces/significantPortions.mts';
 import type { SignificantPortion } from '../../../interfaces/significantPortions.mts';
@@ -49,8 +49,9 @@ export function SignificantPortions({ user, israel, onSaved }: { user: User; isr
         setBusy(true);
         setFeedback(null);
         try {
-            const updated = await saveSignificantPortions(validateSignificantPortions(portions));
-            onSaved(updated);
+            const significantPortions = validateSignificantPortions(portions);
+            saveLocally(user.id, { kind: 'significant-portions', portions: significantPortions });
+            onSaved({ ...user, settings: { ...user.settings, significantPortions } });
             setFeedback({ text: message });
             return true;
         } catch (error) {

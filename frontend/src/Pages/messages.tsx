@@ -1,6 +1,8 @@
 import PaperPlaneIcon from '../Components/paperPlaneIcon.tsx';
-import { useEffect, useState } from 'react';
-import { getCurrentUserMessages, getMessageCounts, markMessageRead, markMessageUnread, setMessageTrash } from '../api.ts';
+import { useEffect, useRef, useState } from 'react';
+import { getCurrentUserMessages, getMessageCounts } from '../api.ts';
+import { saveLocally, settleChanges, subscribeToSync, withPendingMessages } from '../localFirst.ts';
+import type { LocalChange } from '../localFirst.ts';
 import type { Message, MessageCounts, User } from '../api.ts';
 import MessageCard from '../Components/messageCard.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
@@ -20,7 +22,8 @@ export default function Messages({ user }: { user: User }) {
     const [offset, setOffset] = useState<number>(0);
     const [attempt, setAttempt] = useState<number>(0);
     const [selectedMsg, setSelectedMsg] = useState<Message | null>(null);
-    const [readError, setReadError] = useState('');
+    const [localChanges, setLocalChanges] = useState(0);
+    const refreshedChanges = useRef(0);
     const [unreadOnly, setUnreadOnly] = useState(false);
     const [sort, setSort] = useState<'oldest' | 'newest'>('newest');
     const [folder, setFolder] = useState<'inbox' | 'trash'>('inbox');
@@ -31,77 +34,63 @@ export default function Messages({ user }: { user: User }) {
     const [composeNotice, setComposeNotice] = useState('');
     const { confirmTrash, confirmationDialog } = useMessageTrashConfirmation();
 
-    async function updatedSelectedMsg(message: Message) {
+    // Read and trash changes show and save in this browser at once, then sync in the background.
+    function applyMessageChange(change: LocalChange) {
+        saveLocally(user.id, change);
+        setLocalChanges(previous => previous + 1);
+    }
+
+    function updatedSelectedMsg(message: Message) {
         const readAt = message.readAt ?? new Date().toISOString();
         setSelectedMsg({ ...message, readAt });
-        setReadError('');
         setCompose(false);
         if (message.readAt !== null) return;
-
-        setMessages(previous => previous.map(item =>
-            item.id === message.id ? { ...item, readAt: item.readAt ?? readAt } : item));
+        setMessages(previous => previous.map(item => item.id === message.id ? { ...item, readAt } : item));
         if (folder === 'inbox') setCounts(previous => previous && { ...previous, unread: Math.max(0, previous.unread - 1) });
-        setActionBusy(true);
-        try {
-            await markMessageRead(message.id);
-        } catch (failure) {
-            if (folder === 'inbox') setCounts(previous => previous && { ...previous, unread: previous.unread + 1 });
-            setMessages(previous => previous.map(item =>
-                item.id === message.id && item.readAt === readAt ? { ...item, readAt: null } : item));
-            setSelectedMsg(previous => previous?.id === message.id && previous.readAt === readAt
-                ? { ...previous, readAt: null }
-                : previous);
-            setReadError(failure instanceof Error ? failure.message : 'Unable to mark the message as read.');
-        } finally {
-            setActionBusy(false);
-        }
+        applyMessageChange({ kind: 'message-read', messageId: message.id, read: true });
     }
 
     async function updateSelectedMessage(action: 'unread' | 'trash') {
-        if (!selectedMsg || actionBusy) return;
-        if (action === 'trash' && folder !== 'trash') {
-            if (!await confirmTrash(selectedMsg)) return;
+        const message = selectedMsg;
+        if (!message || actionBusy) return;
+        const unread = message.readAt === null ? 1 : 0;
+        if (action === 'unread') {
+            setMessages(previous => previous.map(item => item.id === message.id ? { ...item, readAt: null } : item));
+            setSelectedMsg({ ...message, readAt: null });
+            if (folder === 'inbox' && !unread) setCounts(previous => previous && { ...previous, unread: previous.unread + 1 });
+            applyMessageChange({ kind: 'message-read', messageId: message.id, read: false });
+            return;
         }
-        setActionBusy(true);
-        setReadError('');
-        try {
-            if (action === 'unread') {
-                await markMessageUnread(selectedMsg.id);
-                setMessages(previous => previous.map(message =>
-                    message.id === selectedMsg.id ? { ...message, readAt: null } : message));
-                setSelectedMsg(previous => previous?.id === selectedMsg.id
-                    ? { ...previous, readAt: null }
-                    : previous);
-                if (folder === 'inbox' && selectedMsg.readAt !== null) {
-                    setCounts(previous => previous && { ...previous, unread: previous.unread + 1 });
-                }
-            } else {
-                await setMessageTrash(selectedMsg.id, folder !== 'trash');
-                setComposeNotice(folder === 'trash' ? 'Message restored.' : selectedMsg.replyRestoresInbox
-                    ? 'Moved to your Trash only. A new reply will return this conversation to your inbox, even after the 30-day Trash period.'
-                    : 'Moved to Trash. It will be permanently deleted after 30 days.');
-                setSelectedMsg(null);
-                setAttempt(previous => previous + 1);
-            }
-        } catch (failure) {
-            setReadError(failure instanceof Error ? failure.message : 'Unable to update the message.');
-        } finally {
-            setActionBusy(false);
-        }
+        const trashed = folder !== 'trash';
+        if (trashed && !await confirmTrash(message)) return;
+        const moved = trashed ? 1 : -1;
+        setMessages(previous => previous.filter(item => item.id !== message.id));
+        setCounts(previous => previous && { ...previous, all: Math.max(0, previous.all - moved),
+            trash: Math.max(0, previous.trash + moved), unread: Math.max(0, previous.unread - moved * unread) });
+        setSelectedMsg(null);
+        setComposeNotice(!trashed ? 'Message restored.' : message.replyRestoresInbox
+            ? 'Moved to your Trash only. A new reply will return this conversation to your inbox, even after the 30-day Trash period.'
+            : 'Moved to Trash. It will be permanently deleted after 30 days.');
+        applyMessageChange({ kind: 'message-trash', messageId: message.id, trashed });
     }
+
+    useEffect(() => subscribeToSync(event => {
+        // The page-level notice explains a refused change; reload what the database has.
+        if (event.userId === user.id && event.outcome === 'rejected' && event.change && 'messageId' in event.change) setAttempt(previous => previous + 1);
+    }), [user.id]);
 
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
         setError('');
         setSelectedMsg(null);
-        Promise.all([
+        settleChanges(user.id).then(() => Promise.all([
             getCurrentUserMessages(controller.signal, { limit: pageSize, offset, folder, sort, unread: unreadOnly }),
             getMessageCounts(controller.signal),
-        ])
+        ]))
             .then(([result, totals]) => {
                 if (!controller.signal.aborted) {
-                    setMessages(result);
+                    setMessages(withPendingMessages(user.id, result, folder));
                     setCounts(totals);
                 }
             })
@@ -111,7 +100,7 @@ export default function Messages({ user }: { user: User }) {
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [offset, attempt, folder, sort, unreadOnly]);
+    }, [offset, attempt, folder, sort, unreadOnly, user.id]);
 
     useEffect(() => {
         if (actionBusy || loading) return;
@@ -121,11 +110,14 @@ export default function Messages({ user }: { user: User }) {
             if (pending || document.visibilityState === 'hidden') return;
             pending = true;
             try {
-                const [result, totals] = await Promise.all([
+                await settleChanges(user.id);
+                if (controller.signal.aborted) return;
+                const [loaded, totals] = await Promise.all([
                     getCurrentUserMessages(controller.signal, { limit: pageSize, offset, folder, sort, unread: unreadOnly }),
                     getMessageCounts(controller.signal),
                 ]);
                 if (!controller.signal.aborted) {
+                    const result = withPendingMessages(user.id, loaded, folder);
                     setMessages(result);
                     setCounts(totals);
                     setSelectedMsg(previous => {
@@ -137,18 +129,21 @@ export default function Messages({ user }: { user: User }) {
                 // Keep the current inbox visible; the next refresh can retry.
             } finally { pending = false; }
         }
+        if (refreshedChanges.current !== localChanges) {
+            refreshedChanges.current = localChanges;
+            void refreshInbox();
+        }
         const interval = window.setInterval(() => void refreshInbox(), 10000);
         const focus = () => void refreshInbox();
         window.addEventListener('focus', focus);
         return () => { controller.abort(); window.clearInterval(interval); window.removeEventListener('focus', focus); };
-    }, [offset, folder, sort, unreadOnly, actionBusy, loading]);
+    }, [offset, folder, sort, unreadOnly, actionBusy, loading, localChanges, user.id]);
 
     return <main className="messages-page" aria-label="My messages" aria-busy={loading}>
         {confirmationDialog}
         <header className="inbox-header">
             <div>
                 <h1>My Messages</h1>
-                {readError && <p role="alert">{readError}</p>}
                 {composeNotice && <p role="status">{composeNotice}</p>}
             </div>
             {!compose ? <button
@@ -204,7 +199,7 @@ export default function Messages({ user }: { user: User }) {
                                 className="message-select"
                                 disabled={actionBusy}
                                 aria-pressed={selectedMsg?.id === message.id}
-                                onClick={() => void updatedSelectedMsg(message)}
+                                onClick={() => updatedSelectedMsg(message)}
                             >
                                 <MessageCard message={message} />
                             </button>
@@ -225,9 +220,10 @@ export default function Messages({ user }: { user: User }) {
                                 <button
                                     type="button"
                                     disabled={actionBusy}
-                                    onClick={() => void (selectedMsg.readAt === null
-                                        ? updatedSelectedMsg(selectedMsg)
-                                        : updateSelectedMessage('unread'))}
+                                    onClick={() => {
+                                        if (selectedMsg.readAt === null) updatedSelectedMsg(selectedMsg);
+                                        else void updateSelectedMessage('unread');
+                                    }}
                                 >
                                     {selectedMsg.readAt === null ? 'Mark as Read' : 'Mark as Unread'}
                                 </button>
@@ -253,7 +249,7 @@ export default function Messages({ user }: { user: User }) {
                             </div>
                         </header>
                         <div key={selectedMsg.id} className="message-detail-body" tabIndex={0} role="region" aria-label="Message conversation">
-                            <MessageThread key={selectedMsg.id} message={selectedMsg} busy={actionBusy} onBusyChange={setActionBusy}
+                            <MessageThread key={selectedMsg.id} userId={user.id} message={selectedMsg} busy={actionBusy} onBusyChange={setActionBusy}
                                 onUpdate={(thread, totals) => {
                                     setCounts(totals);
                                     setMessages(previous => previous.map(message => message.id === selectedMsg.id

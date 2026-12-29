@@ -172,7 +172,6 @@ export function AuthPage({ mode, inline }: { mode: 'signin' | 'signup'; inline?:
     return <Container className={`auth-page${inline ? ' auth-page-inline' : ''}`}>
         {!inline && <a className="auth-brand" href="/">Gabbai</a>}
         <section className={`auth-card${signup ? ' auth-card-signup' : ''}`} aria-labelledby="auth-heading">
-            {!inline && <span className="section-eyebrow">WELCOME TO GABBAI</span>}
             <Heading id="auth-heading">{newShul ? 'Register your shul' : signup ? 'Create your account' : 'Sign In'}</Heading>
             <p className={newShul ? 'auth-shul-intro' : undefined}>{existingAccount ? 'Enter your shul details, then review the changes using your existing account.'
                 : newShul ? 'Add your congregation and create your administrator account. You’ll receive a shul code to share with your members.'

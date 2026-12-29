@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ShulMembership, User } from '../../../interfaces/user.mts';
 import { getConnectedShuls, switchShul } from '../api.ts';
+import { settleChanges } from '../localFirst.ts';
 import { ConnectShulDialog } from '../Components/connectShulDialog.tsx';
 import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
@@ -28,7 +29,11 @@ export default function ShulSelectorPage({ user, onSelected }: { user: User; onS
     async function select(shulId: string) {
         if (switchingId) return;
         setSwitchingId(shulId); setError('');
-        try { onSelected(await switchShul(shulId)); }
+        try {
+            // Stars belong to the shul that is active when they arrive.
+            await settleChanges(user.id);
+            onSelected(await switchShul(shulId));
+        }
         catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to switch shuls.'); setSwitchingId(null); }
     }
 

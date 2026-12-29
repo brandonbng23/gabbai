@@ -66,7 +66,10 @@ It remembers guest form details (with an opt-out), confirmation-email preference
 up to 200 successful registration confirmations, up to 200 local stars, and the
 12 most recently browsed shuls. `/guest-readings` exposes these confirmations
 and stars without an account, with search, date filters, per-item forgetting,
-and a clear-memory control. Data is local to the browser, visible to anyone
+and a clear-memory control. The same page shows the saved form details and recent
+shuls with their own Forget controls, and edits the remember-details and
+confirmation-email preferences. Guests' reading filter and search are restored on
+return. A recent shul is dropped automatically when its page returns 404. Data is local to the browser, visible to anyone
 using it, and updates across tabs. It does not store credentials, authenticate
 the visitor, or authorize cancellation. Forgetting a record never cancels a
 registration. Saved confirmations are historical snapshots; public schedule
@@ -85,6 +88,17 @@ cache fresh copies again. Profile snapshots are refreshed only for the selected
 community, preserving snapshots from other shuls. No passwords or session tokens
 are stored in browser memory, and signing out does not expose another account's
 memory through the guest view.
+
+Signed-in stars, message read/trash status, and significant parshiyot are saved in
+the browser first and sent to the database in the background. Unsent changes wait
+in `gabbai.pending.v1.<encoded-user-id>`, survive reloads, and retry on load, on
+focus, when the connection returns, and with increasing delays. A newer change to
+the same item replaces the unsent one. Refused changes are undone with a notice.
+Each request names its account in `X-Gabbai-User`, and the API returns 401 when a
+different account is signed in, so a shared browser cannot apply one person's
+changes to another. Registrations, cancellations, sent messages, profiles, roles,
+and shul settings still wait for the server's answer.
+
 My Preferences supports editing the current user's title, first and last name,
 Hebrew name, email, and phone through `PATCH /api/me`. The endpoint uses the
 current identity, validates a partial profile update, and rejects changes to

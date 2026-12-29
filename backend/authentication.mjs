@@ -30,6 +30,10 @@ export function installAuthentication(app, database, { development, preview, fal
         req.sessionUserId = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
             ? database.getSessionUserId(digest(token)) : null;
         req.currentUserId = token === undefined ? fallbackUserId : req.sessionUserId;
+        // Background sync names the account that made a change. Refuse it if someone else is signed in now.
+        const intendedUser = req.get('x-gabbai-user');
+        if (intendedUser !== undefined && intendedUser !== encodeURIComponent(req.currentUserId ?? ''))
+            return res.status(401).json({ error: 'Sign in to the account that made this change.' });
         if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
             const origin = req.get('origin');
             if ((origin && origin !== `${req.protocol}://${req.host}`) || req.get('sec-fetch-site') === 'cross-site')

@@ -1,3 +1,4 @@
+import { settleChanges } from '../localFirst.ts';
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../api.js";
 import { ProfilePicture } from "./profilePicture";
@@ -35,6 +36,8 @@ function Navbar({ user, selectedShulId }: { user: User | null; selectedShulId?: 
         setSigningOut(true);
         setError('');
         try {
+            // Anything still unsent stays queued for this account's next sign-in.
+            if (user) await settleChanges(user.id);
             const response = await fetch('/api/auth/signout', { method: 'POST' });
             if (!response.ok) throw new Error('Unable to sign out. Try again.');
             window.location.replace('/signin');
