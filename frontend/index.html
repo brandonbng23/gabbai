@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       html, body { background: #464545; margin: 0; }
+      html[data-theme="light"], html[data-theme="light"] body { background: #eef0f3; }
     </style>
+    <script>
+      // Apply the saved theme before the first paint, so light mode never flashes dark.
+      try {
+        if (localStorage.getItem('gabbai-theme') === 'light') document.documentElement.dataset.theme = 'light';
+      } catch { /* Dark is the default when browser storage is unavailable. */ }
+    </script>
     <title>Gabbai Schedule</title>
     <link rel="icon" type="image/png" href="/src/Assets/favicon.png">
   </head>

@@ -967,7 +967,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                             ))
                                         : 
                                         <>
-                                            <span style={{ color: "#bdbcc3"}}>{adjustmentYear === 'all' ? 'Readings Upcoming in the Next 30 Days' : `Readings for Hebrew Year ${adjustmentYear}`}</span>
+                                            <span style={{ color: 'var(--text-secondary)'}}>{adjustmentYear === 'all' ? 'Readings Upcoming in the Next 30 Days' : `Readings for Hebrew Year ${adjustmentYear}`}</span>
                                             {adjustmentSchedule
                                                 .filter((reading) => adjustmentYear !== 'all' || (new Date(reading.dateString) >= new Date() && new Date(reading.dateString) <= new Date(new Date().setDate(new Date().getDate() + 30))))
                                                 .map((reading) => (
@@ -1416,7 +1416,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         setNameSortClicks(nameSortClicks+1)
                                                     }}
                                                     className="field-btn"
-                                                    style={{ color: "#bdbcc3", fontWeight: "800"}}
+                                                    style={{ color: 'var(--text-secondary)', fontWeight: "800"}}
                                                     >
                                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M130.4 268.2C135.4 280.2 147 288 160 288L480 288C492.9 288 504.6 280.2 509.6 268.2C514.6 256.2 511.8 242.5 502.7 233.3L342.7 73.3C330.2 60.8 309.9 60.8 297.4 73.3L137.4 233.3C128.2 242.5 125.5 256.2 130.5 268.2zM130.4 371.7C125.4 383.7 128.2 397.4 137.3 406.6L297.3 566.6C309.8 579.1 330.1 579.1 342.6 566.6L502.6 406.6C511.8 397.4 514.5 383.7 509.5 371.7C504.5 359.7 492.9 352 480 352L160 352C147.1 352 135.4 359.8 130.4 371.8z"/></svg>
                                                         Name
@@ -1430,7 +1430,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         top: 'calc(100% + 10px)',
                                                         transform: 'translateX(-50%)',
                                                         backgroundColor: 'var(--settings-surface)',
-                                                        color: '#f6f5f7',
+                                                        color: 'var(--text-primary)',
                                                         border: '1px solid var(--settings-border)',
                                                         fontSize: '13px',
                                                         zIndex: 350,
@@ -1442,7 +1442,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         setUserSort("email")
                                                         setEmailSortClicks(emailSortClicks+1)}}
                                                     className="field-btn"
-                                                    style={{ color: "#bdbcc3", fontWeight: "800"}}
+                                                    style={{ color: 'var(--text-secondary)', fontWeight: "800"}}
                                                     >
                                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M130.4 268.2C135.4 280.2 147 288 160 288L480 288C492.9 288 504.6 280.2 509.6 268.2C514.6 256.2 511.8 242.5 502.7 233.3L342.7 73.3C330.2 60.8 309.9 60.8 297.4 73.3L137.4 233.3C128.2 242.5 125.5 256.2 130.5 268.2zM130.4 371.7C125.4 383.7 128.2 397.4 137.3 406.6L297.3 566.6C309.8 579.1 330.1 579.1 342.6 566.6L502.6 406.6C511.8 397.4 514.5 383.7 509.5 371.7C504.5 359.7 492.9 352 480 352L160 352C147.1 352 135.4 359.8 130.4 371.8z"/></svg>
                                                         Email</button>
@@ -1454,7 +1454,7 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         setRoleSortClicks(roleSortClicks+1)
                                                     }}
                                                     className="field-btn"
-                                                    style={{ color: "#bdbcc3", fontWeight: "800"}}
+                                                    style={{ color: 'var(--text-secondary)', fontWeight: "800"}}
                                                     >
                                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M130.4 268.2C135.4 280.2 147 288 160 288L480 288C492.9 288 504.6 280.2 509.6 268.2C514.6 256.2 511.8 242.5 502.7 233.3L342.7 73.3C330.2 60.8 309.9 60.8 297.4 73.3L137.4 233.3C128.2 242.5 125.5 256.2 130.5 268.2zM130.4 371.7C125.4 383.7 128.2 397.4 137.3 406.6L297.3 566.6C309.8 579.1 330.1 579.1 342.6 566.6L502.6 406.6C511.8 397.4 514.5 383.7 509.5 371.7C504.5 359.7 492.9 352 480 352L160 352C147.1 352 135.4 359.8 130.4 371.8z"/></svg>
                                                         Role
@@ -1504,14 +1504,14 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                                                         top: 'calc(100% + 10px)',
                                                         transform: 'translateX(-50%)',
                                                         backgroundColor: 'var(--settings-surface)',
-                                                        color: '#f6f5f7',
+                                                        color: 'var(--text-primary)',
                                                         border: '1px solid var(--settings-border)',
                                                         fontSize: '13px',
                                                         zIndex: 350,
                                                     }} />
                                                 </div>
                                         </div>
-                                        <div className="divider" style={{ width: "100%", borderBottom: "0.5px solid #504f52"}}></div>
+                                        <div className="divider" style={{ width: "100%", borderBottom: "0.5px solid var(--border-default)"}}></div>
                                         {renderUserCard(u)}
                                     </> : <> {renderUserCard(u)} </>;
                                 })}

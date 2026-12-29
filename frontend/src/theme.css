@@ -1,0 +1,117 @@
+/* Light and dark themes.
+ *
+ * light-dark(light, dark) picks a value from the page's color-scheme, which follows the
+ * data-theme attribute on <html>. Dark is the default. See theme.ts for the saved choice.
+ *
+ * The navbar is always black, so it repeats the dark setup instead of following the page.
+ */
+:root,
+.navbar {
+    color-scheme: dark;
+
+    /* Text */
+    --text-primary: light-dark(#222123, #f6f5f7);
+    --text-strong: light-dark(#222222, #ffffff);
+    --text-secondary: light-dark(#4d4c53, #bdbcc4);
+    --text-muted: light-dark(#5c5c65, #aaaab4);
+    --text-faint: light-dark(#696772, #9997a2);
+    --text-soft: light-dark(#2e2d31, #e5e4e9);
+    --text-sidebar: light-dark(#363636, #d9d9d9);
+    --text-accent: light-dark(#0064a4, #8bc8ff);
+    --text-accent-hover: light-dark(#195887, #a6d5ff);
+    --text-accent-soft: light-dark(#204f72, #b9dfff);
+    --text-accent-strong: light-dark(#1b2a36, #dcefff);
+    --text-danger: light-dark(#8e4145, #f5b1b1);
+    --text-warning: light-dark(#815100, #e8bf76);
+
+    /* Surfaces */
+    --surface-page: light-dark(#eef0f3, #464545);
+    --surface-card: light-dark(#ffffff, #302f30);
+    --surface-raised: light-dark(#f7f8fa, #383739);
+    --surface-input: light-dark(#f4f5f8, #3d3b3f);
+    --surface-sidebar: light-dark(#ffffff, #262626);
+    --tint-accent-faint: light-dark(#126aa80a, #8bc8ff0a);
+    --tint-accent-soft: light-dark(#126aa810, #8bc8ff10);
+    --tint-accent-medium: light-dark(#126aa815, #8bc8ff15);
+    --tint-accent-strong: light-dark(#126aa81a, #8bc8ff1a);
+
+    /* Accent buttons keep one blue in both themes, with dark text on top. */
+    --fill-accent: #8bc8ff;
+    --fill-accent-hover: #a6d5ff;
+
+    /* Borders */
+    --border-default: light-dark(#d8d7da, #504f52);
+    --border-strong: light-dark(#c3c0c6, #646167);
+    --border-subtle: light-dark(#1f222714, #ffffff12);
+    --border-accent: light-dark(#458cc7, #8bc8ff);
+
+    /* Shadows */
+    --shadow-color: light-dark(#00000022, #0005);
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+/* These icons are white image files, so currentColor cannot reach them. */
+:root[data-theme="light"] :is(.reading-search-icon, .aliyah-availability img, .parsha-lock-notice img) {
+    filter: brightness(0) opacity(.7);
+}
+
+:root[data-theme="light"] .schedule-page .filter input[type=text] {
+    background-image: url('./Assets/magnifying-glass-solid-full.svg');
+}
+
+/* The dark theme inverts this black icon to white. */
+:root[data-theme="light"] .schedule-page .swap-fields {
+    filter: none;
+}
+
+/* Arrow for the selects that draw their own. */
+:root[data-theme="light"] :is(
+    .user-page .settings-field-edit select,
+    .inline-user-editor .settings-field-edit select,
+    .notification-field > select,
+    .schedule-year-controls .schedule-year-filter select
+) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%234d4c53' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-right: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: var(--tint-accent-strong);
+    color: var(--text-accent);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--border-accent);
+    outline-offset: 2px;
+}
+
+.navbar-account-dropdown > .theme-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+    border-top: 0;
+    border-radius: 6px;
+}
+
+.theme-menu-item svg {
+    width: 16px;
+    height: 16px;
+}
