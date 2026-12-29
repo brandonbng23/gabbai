@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../accessibility.ts';
 import type { DonationDisplaySettings } from '../../../interfaces/donation.mts';
 import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,7 +21,7 @@ function HighlightRow({ items, prompt, label }: { items: ReactNode[]; prompt?: R
         const element = track.current;
         if (!element) return;
         element.scrollBy({ left: direction * (element.clientWidth + 12) / 3,
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+            behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     }
     return <div className="highlight-row">
         {itemCount > 3 && <div className="highlight-scroll-controls">

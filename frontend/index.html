@@ -8,9 +8,13 @@
       html[data-theme="light"], html[data-theme="light"] body { background: #eef0f3; }
     </style>
     <script>
-      // Apply the saved theme before the first paint, so light mode never flashes dark.
+      // Apply the saved theme and accessibility settings before the first paint, so the page never flashes.
       try {
         if (localStorage.getItem('gabbai-theme') === 'light') document.documentElement.dataset.theme = 'light';
+        const accessibility = JSON.parse(localStorage.getItem('gabbai-accessibility') || '{}');
+        if (accessibility.textSize) document.documentElement.dataset.textSize = accessibility.textSize;
+        if (accessibility.highContrast) document.documentElement.dataset.contrast = 'high';
+        if (accessibility.reduceMotion) document.documentElement.dataset.motion = 'reduce';
       } catch { /* Dark is the default when browser storage is unavailable. */ }
     </script>
     <title>Gabbai Schedule</title>

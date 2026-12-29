@@ -90,3 +90,60 @@
     width: 16px;
     height: 16px;
 }
+
+/* Accessibility settings from My Preferences. See accessibility.ts. */
+:root[data-contrast="high"],
+:root[data-contrast="high"] .navbar {
+    --text-primary: light-dark(#000000, #ffffff);
+    --text-strong: light-dark(#000000, #ffffff);
+    --text-secondary: light-dark(#1f1f24, #f3f2f6);
+    --text-muted: light-dark(#1f1f24, #f3f2f6);
+    --text-faint: light-dark(#2b2a30, #e6e4ea);
+    --text-soft: light-dark(#000000, #ffffff);
+    --text-sidebar: light-dark(#000000, #ffffff);
+    --text-accent: light-dark(#004a7c, #b9dfff);
+    --text-accent-hover: light-dark(#003a62, #dcefff);
+    --border-default: light-dark(#66646d, #aaa8b2);
+    --border-strong: light-dark(#4d4c53, #cfcdd6);
+    --border-subtle: light-dark(#66646d, #aaa8b2);
+    --border-accent: light-dark(#0064a4, #b9dfff);
+}
+
+/* Most text is sized in pixels, so page content is scaled rather than the root font size. */
+:root[data-text-size="large"] { --text-zoom: 1.125; }
+:root[data-text-size="larger"] { --text-zoom: 1.25; }
+.content-window > *,
+.sidebar-text,
+.auth-page:not(.auth-page-inline),
+body > dialog {
+    zoom: var(--text-zoom, 1);
+}
+
+/* The narrow sidebar has no room for larger labels. */
+@media (max-width: 1200px) {
+    .sidebar-text { zoom: 1; }
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+}
+
+:root[data-motion="reduce"]::view-transition-group(*),
+:root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) {
+    animation: none !important;
+}
+
+.accessibility-text-size { display: flex; flex-wrap: wrap; gap: 12px 24px; min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.accessibility-text-size legend { float: none; width: 100%; margin: 0 0 10px; padding: 0; color: var(--text-primary); font: 600 15px/1.4 Fustat, sans-serif; }
+.accessibility-text-size label { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text-soft); font-size: 14px; cursor: pointer; }
+.accessibility-text-size input { accent-color: #8bc8ff; }
+.accessibility-option { margin-top: 20px; }
+.accessibility-option .donation-visibility-toggle { color: var(--text-primary); font-size: 14px; }
+.accessibility-settings .accessibility-option p,
+.accessibility-settings > p { margin: 6px 0 0; padding: 0 4px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
