@@ -7626,3 +7626,27 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     .schedule-publication { flex-basis: 100%; }
     .schedule-publication-editor { position: static; width: 100%; max-width: 100%; margin-top: 8px; box-shadow: none; }
 }
+
+/* Guest memory uses the existing registration and reading-card surfaces. */
+.guest-memory-preference { padding-top: 16px; border-top: 1px solid #504f52; }
+.guest-memory-preference label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #e5e4e9; }
+.guest-memory-preference input { accent-color: #8bc8ff; }
+.registration-page .guest-memory-preference p { margin: 10px 0 0; font-size: 12px; }
+:is(.guest-memory-preference, .guest-schedule-memory, .guest-memory-controls, .guest-memory-page) a { color: #8bc8ff; }
+.guest-schedule-memory { margin: 0 0 16px; color: #bdbcc4; font-size: 13px; }
+.guest-memory-page .account-page-header p { color: #bdbcc4; margin: 6px 0 0; font-size: 14px; }
+.guest-memory-page .reading-card-body > p { color: #bdbcc4; font-size: 14px; }
+.guest-memory-page .reading-card-shul-name { display: block; text-decoration: none; }
+.guest-memory-forget { min-height: 40px; padding: 8px 12px; border: 1px solid #646167; border-radius: 8px; background: transparent; color: #bdbcc4; font: inherit; font-size: 13px; cursor: pointer; }
+.guest-memory-forget:hover { color: #f6f5f7; background: #ffffff08; }
+.guest-memory-controls { margin-top: 24px; }
+.guest-memory-controls h2 { color: #f6f5f7; font-size: 18px; }
+.guest-memory-controls p { color: #bdbcc4; font-size: 14px; line-height: 1.6; }
+.guest-memory-controls > a { display: inline-block; margin: 12px; }
+.guest-recent-shuls { width: min(100%, 480px); margin-top: 24px; }
+.guest-recent-shuls h2 { margin: 0; font-size: 18px; color: #f6f5f7; }
+.guest-recent-shuls p { color: #bdbcc4; font-size: 13px; }
+.guest-recent-shuls ul { display: grid; gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
+.guest-recent-shuls li a { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; padding: 12px 16px; border: 1px solid #504f52; border-radius: 9px; color: #f6f5f7; text-decoration: none; background: #302f30; }
+.guest-recent-shuls li span { color: #8bc8ff; font-size: 12px; }
+.guest-memory-readings-link { display: block; padding: 12px; text-align: center; color: #8bc8ff; font-size: 14px; }

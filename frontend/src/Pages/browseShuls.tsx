@@ -4,8 +4,11 @@ import type { Shul } from '../api.ts';
 import { ShulCodeField } from '../Components/shulCodeField.tsx';
 import { ProfilePicture } from '../Components/profilePicture.tsx';
 import { scheduleHref } from '../readingAnchor.ts';
+import { rememberShul } from '../guestMemory.ts';
+import { useGuestMemory } from '../useGuestMemory.ts';
 
-export default function BrowseShulsPage() {
+export default function BrowseShulsPage({ userId }: { userId?: string }) {
+    const memory = useGuestMemory(userId);
     const [shul, setShul] = useState<Shul | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -23,6 +26,7 @@ export default function BrowseShulsPage() {
             const profile = await details.json();
             if (!details.ok) throw new Error(profile.error || 'Unable to load this shul.');
             setShul(profile);
+            rememberShul({ id: profile.id, name: profile.name }, undefined, userId);
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to find that shul.'); }
         finally { setBusy(false); }
     }
@@ -49,6 +53,12 @@ export default function BrowseShulsPage() {
                 <button type="button" className="guest-browse-another" onClick={() => { setShul(null); setError(''); }}>Find Another Shul</button>
             </>}
             {error && <p className="guest-browse-error" role="alert">{error}</p>}
+        </section>
+        <section className="guest-recent-shuls" aria-labelledby="recent-shuls-heading">
+            {memory.shuls.length > 0 && <><h2 id="recent-shuls-heading">Recent Shuls</h2>
+                <p>Remembered on this browser.</p>
+                <ul>{memory.shuls.map(item => <li key={item.id}><a href={scheduleHref(item.id)}>{item.name}<span>View Schedule →</span></a></li>)}</ul></>}
+            <a className="guest-memory-readings-link" href="/guest-readings">{userId ? 'Local Memory' : 'My Readings & Local Memory'}</a>
         </section>
     </main>;
 }

@@ -58,8 +58,33 @@ over a signed-in user's active shul for public viewing. Browsing does not create
 an account, add a membership, or change the account's selected shul. Account
 actions continue to require a session and the appropriate membership.
 My Shul displays the saved profile and reading preferences. The development
-user's first name appears in the greeting. The guest form starts blank so it
-does not accidentally submit the signed-in profile's email as a guest.
+user's first name appears in the greeting. Signed-in guest bookings start blank
+so they do not accidentally submit the signed-in profile's email as a guest.
+
+Anonymous guest memory uses the versioned `gabbai.guest.v1` localStorage key.
+It remembers guest form details (with an opt-out), confirmation-email preference,
+up to 200 successful registration confirmations, up to 200 local stars, and the
+12 most recently browsed shuls. `/guest-readings` exposes these confirmations
+and stars without an account, with search, date filters, per-item forgetting,
+and a clear-memory control. Data is local to the browser, visible to anyone
+using it, and updates across tabs. It does not store credentials, authenticate
+the visitor, or authorize cancellation. Forgetting a record never cancels a
+registration. Saved confirmations are historical snapshots; public schedule
+links provide the current assignments. Blocked or full storage never prevents
+registration, and the success screen explains when a local save fails.
+
+Signed-in accounts use separate `gabbai.member.v1.<encoded-user-id>` keys for the
+same browser memory. Their guest-booking drafts and email preference are separate
+from anonymous guests and other accounts. Successful profile and guest bookings,
+loaded profile readings, and account stars have local snapshots; My Readings
+remembers its filter and search. Its Local Memory link opens the account's
+browser snapshots with the same forget/clear controls. Current bookings, stars,
+roles, and memberships still come from authenticated server APIs. Clearing local
+memory does not change those server records, and visiting account pages can
+cache fresh copies again. Profile snapshots are refreshed only for the selected
+community, preserving snapshots from other shuls. No passwords or session tokens
+are stored in browser memory, and signing out does not expose another account's
+memory through the guest view.
 My Preferences supports editing the current user's title, first and last name,
 Hebrew name, email, and phone through `PATCH /api/me`. The endpoint uses the
 current identity, validates a partial profile update, and rejects changes to

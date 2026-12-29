@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '../Components/loadingSkeleton.tsx';
 import { isGuestReading, selectUserReadings } from '../userReadings.ts';
 import type { ReadingsView } from '../userReadings.ts';
 import type { ReadingStarActions } from '../starredReadings.ts';
+import { cacheMemberReadings, readGuestMemory, updateGuestMemory } from '../guestMemory.ts';
 
 export function UserReadings({ user, userId, onReadingCancelled, starredReadings, starError, onReadingStarred }: {
     user: User;
@@ -15,8 +16,8 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
     const ownReadings = userId === user.id;
     const [profile, setProfile] = useState<UserViewProfile | null>(null);
     const [error, setError] = useState('');
-    const [view, setView] = useState<ReadingsView | 'starred'>('all');
-    const [query, setQuery] = useState('');
+    const [view, setView] = useState<ReadingsView | 'starred'>(() => ownReadings ? readGuestMemory(undefined, user.id).readingsView ?? 'all' : 'all');
+    const [query, setQuery] = useState(() => ownReadings ? readGuestMemory(undefined, user.id).readingsQuery ?? '' : '');
     const [guestReadings, setGuestReadings] = useState<GuestReading[]>([]);
     const [guestLoading, setGuestLoading] = useState(ownReadings);
     const [guestError, setGuestError] = useState('');
@@ -26,7 +27,13 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
         const controller = new AbortController();
         if (ownReadings) {
             getJson<GuestReading[]>('/api/me/guest-readings', controller.signal)
-                .then(result => { if (!controller.signal.aborted) setGuestReadings(result); })
+                .then(result => {
+                    if (!controller.signal.aborted) {
+                        setGuestReadings(result);
+                        cacheMemberReadings(user.id, 'guest', result.map(reading => ({ ...reading,
+                            readerName: [reading.reader.title, reading.reader.firstName, reading.reader.lastName].filter(Boolean).join(' '), savedAt: new Date().toISOString() })));
+                    }
+                })
                 .catch(failure => {
                     if (!controller.signal.aborted) setGuestError(failure instanceof Error ? failure.message : 'Unable to load guest registrations.');
                 })
@@ -78,7 +85,10 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                         <div className="user-readings-filters" role="group" aria-label="Filter readings">
                             {options.map(option => <button key={option.value} type="button"
                                 data-filter={option.value}
-                                aria-pressed={view === option.value} onClick={() => setView(option.value)}>
+                                aria-pressed={view === option.value} onClick={() => {
+                                    setView(option.value);
+                                    if (ownReadings) updateGuestMemory(memory => ({ ...memory, readingsView: option.value }), undefined, user.id);
+                                }}>
                                 {option.label} <span>{option.count}</span>
                             </button>)}
                         </div>
@@ -86,9 +96,13 @@ export function UserReadings({ user, userId, onReadingCancelled, starredReadings
                             <label htmlFor="reading-name-search">Search by reading name</label>
                             <input id="reading-name-search" type="search" value={query}
                                 placeholder="e.g. 'Pinchas' or 'Pesach'" autoComplete="off"
-                                onChange={event => setQuery(event.target.value)} />
+                                onChange={event => {
+                                    setQuery(event.target.value);
+                                    if (ownReadings) updateGuestMemory(memory => ({ ...memory, readingsQuery: event.target.value.slice(0, 254) }), undefined, user.id);
+                                }} />
                         </div>
                         <a href={ownReadings && !user.shulId ? '/userSettings' : `/userView?${new URLSearchParams({ user: reader.id })}`}>{ownReadings && !user.shulId ? 'My Account →' : 'View profile →'}</a>
+                        {ownReadings && <a href="/guest-readings">Local Memory →</a>}
                     </div>
                     {guestError && <p className="user-readings-error" role="alert">Guest registrations could not be loaded. {guestError}</p>}
                     {ownReadings && starError && <p className="user-readings-error" role="alert">Starred readings could not be loaded. {starError}</p>}

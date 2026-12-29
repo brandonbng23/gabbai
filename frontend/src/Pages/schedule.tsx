@@ -10,7 +10,7 @@ import type { Settings } from '../api.ts';
 import { upcomingReadings } from '../scheduleFilters.ts';
 import { localToday } from '../scheduleHighlights.ts';
 
-export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSettings, readings, loading, error, ...actions }: {
+export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSettings, readings, loading, error, localMemory = false, ...actions }: {
     shulId?: string;
     shulName: string;
     shulPictureUrl?: string;
@@ -18,6 +18,7 @@ export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSet
     readings: ParshaObj[];
     loading: boolean;
     error: string | null;
+    localMemory?: boolean;
 } & ReadingActions) {
     const page = useRef<HTMLElement>(null);
     const schedule = useRef<ScheduleHandle>(null);
@@ -48,6 +49,7 @@ export default function SchedulePage({ shulId, shulName, shulPictureUrl, shulSet
                 href={shulId ? `/shul?${new URLSearchParams({ shul: shulId })}` : '/shul'} />
         </header>
         <div id="full-schedule" className="schedule-content" aria-label="Full schedule">
+            {localMemory && <p className="guest-schedule-memory">Stars and guest registrations are remembered on this browser. <a href="/guest-readings">My Readings</a></p>}
             {actions.starError && <p className="page-message" role="alert">Starred readings could not be loaded. {actions.starError}</p>}
             {loading ? <LoadingSkeleton variant="schedule" />
                 : error ? <p className="page-message" role="alert">{error}</p>

@@ -7,6 +7,9 @@ import SchedulePage from "./Pages/schedule.tsx"
 import LaunchPage from "./Pages/launch.tsx"
 import ShulSelectorPage from './Pages/shuls.tsx';
 import BrowseShulsPage from './Pages/browseShuls.tsx';
+import GuestReadingsPage from './Pages/guestReadings.tsx';
+import { useGuestMemory } from './useGuestMemory.ts';
+import { cacheMemberReadings, readingKey, rememberShul, updateGuestMemory } from './guestMemory.ts';
 import { useShulEvents } from './shulEvents.ts';
 import AliyahRegistration from "./Pages/aliyahRegistration.tsx"
 import type { ParshaObj } from "./Components/parsha.tsx"
@@ -60,6 +63,8 @@ function App() {
     }
     const withoutShul = Boolean(user && !user.shulId);
     const readingStars = useStarredReadings(user?.id, user?.shulId ?? undefined);
+    const guestMemory = useGuestMemory();
+    const [guestStarError, setGuestStarError] = useState('');
     const isRegistrationPage = window.location.pathname.replace(/\/$/, "") === "/registration";
     const isShulPage = window.location.pathname.replace(/\/$/, "") === "/shul";
     const isShulSettingsPage = ['/shulManagement', '/shulSettings'].includes(window.location.pathname.replace(/\/$/, ''));
@@ -74,6 +79,7 @@ function App() {
     const isSchedulePage = authPath === '/schedule';
     const isShulSelectorPage = authPath === '/shuls';
     const isBrowsePage = authPath === '/browse';
+    const isGuestReadingsPage = authPath === '/guest-readings';
     const needsSchedule = isLaunchPage || isSchedulePage;
     const shulEvents = useShulEvents(isLaunchPage || isShulPage || isShulSettingsPage ? shul?.id : undefined);
     useEffect(() => {
@@ -89,7 +95,7 @@ function App() {
                 const currentUser = await getCurrentUser(controller.signal);
                 if (controller.signal.aborted) return;
                 setUser(currentUser);
-                if (isAuthPage || isShulSelectorPage || isBrowsePage) return;
+                if (isAuthPage || isShulSelectorPage || isBrowsePage || isGuestReadingsPage) return;
                 const requestedShul = needsSchedule || isShulPage || isRegistrationPage
                     ? new URLSearchParams(window.location.search).get('shul') : null;
                 const selected = requestedShul || currentUser?.shulId;
@@ -101,6 +107,11 @@ function App() {
                 if (controller.signal.aborted) return;
                 setUser(currentUser);
                 setShul(profile);
+                rememberShul({ id: profile.id, name: profile.name }, undefined, currentUser?.id);
+                if (currentUser?.shulId === profile.id) cacheMemberReadings(currentUser.id, 'profile', currentUser.assignedReadings.map(reading => ({
+                    ...reading, shulId: profile.id, shulName: profile.name,
+                    readerName: [currentUser.title, currentUser.firstName, currentUser.lastName].filter(Boolean).join(' '), savedAt: new Date().toISOString(),
+                })), profile.id);
             } catch (failure) {
                 if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to load your shul.');
             } finally {
@@ -109,7 +120,7 @@ function App() {
         }
         void load();
         return () => controller.abort();
-    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, isShulSelectorPage, isBrowsePage, shulSelectionVersion]);
+    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, isShulSelectorPage, isBrowsePage, isGuestReadingsPage, shulSelectionVersion]);
 
     const shulId = shul?.id;
     const viewingOwnShul = Boolean(shulId && user?.shulId === shulId);
@@ -154,28 +165,30 @@ function App() {
             }),
         })));
         setUser(previous => previous ? { ...previous, assignedReadings: previous.assignedReadings.filter(keepReading) } : previous);
+        if (user) updateGuestMemory(memory => ({ ...memory, readings: memory.readings.filter(reading => reading.shulId !== shulId || keepReading(reading)) }), undefined, user.id);
     }
 
     if (isAuthPage) return <AuthPage key={authPath} mode={authPath === '/signup' ? 'signup' : 'signin'} />;
-    if (!loading && !error && !user && !isRegistrationPage && !isBrowsePage
+    if (!loading && !error && !user && !isRegistrationPage && !isBrowsePage && !isGuestReadingsPage
         && (!shul || isUserSettingsPage || isShulSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage)) return <AuthPage mode="signin" />;
 
-    const showShulSetup = withoutShul && !isUserSettingsPage && !isMessagesPage && !isShulSelectorPage && !isBrowsePage
+    const showShulSetup = withoutShul && !isUserSettingsPage && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage
         && (!isUserReadingsPage || Boolean(viewedUserId && viewedUserId !== user?.id))
         && (isShulSettingsPage || isUserViewPage || isRegistrationPage || isUserReadingsPage || !shul);
 
     return (
         <div className={`app-shell${isShulSelectorPage || isBrowsePage ? ' app-shell-no-sidebar' : ''}`} data-sidebar-collapsed={sidebarCollapsed}>
             <div className="app-layout" key={shulSelectionVersion}>
-              <Navbar user={user} selectedShulId={shulId}></Navbar>
-              {!isShulSelectorPage && !isBrowsePage && <Aside user={user} selectedShulId={shulId} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
-            <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
+              <Navbar user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)}></Navbar>
+              {!isShulSelectorPage && !isBrowsePage && <Aside user={user} selectedShulId={shulId ?? (!user ? guestMemory.shuls[0]?.id : undefined)} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />}
+            <div className={`content-window${withoutShul || isShulSettingsPage || isUserSettingsPage || isUserViewPage || isUserReadingsPage || isGuestReadingsPage || isMessagesPage || isRegistrationPage || isShulPage || isShulSelectorPage ? ' content-window-with-sidebar' : ''}${needsSchedule ? ' content-window-schedule' : ''}`}>
               {user?.frozen && <p className="page-message" role="status">Your account is frozen. You can view the app, but registrations and account changes are disabled. Contact your shul administrator.</p>}
-              {!loading && withoutShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
+              {!loading && withoutShul && !showShulSetup && !isMessagesPage && !isShulSelectorPage && !isBrowsePage && !isGuestReadingsPage && <p className="membership-notice" role="status">Your account isn’t connected to a shul. Personal account features are available. <a href="/schedule">Join or Start a Shul</a></p>}
               {!loading && showShulSetup && user ? <NoShul user={user} /> : isMessagesPage ? (user ? <Messages key={user.id} user={user} /> : loading ? <LoadingSkeleton page variant="messages" /> : error ? <p className="page-message" role="alert">{error}</p> : null) : isRegistrationPage ? (
-                <AliyahRegistration shulId={shulId} shulCode={shul?.code} shulName={shul?.name} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
-              ) : loading ? <LoadingSkeleton page variant={isBrowsePage ? 'browse' : isShulSelectorPage ? 'shuls' : isUserReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
-              : isBrowsePage ? <BrowseShulsPage />
+                <AliyahRegistration key={`${user?.id ?? 'guest'}:${shulId ?? ''}`} shulId={shulId} shulCode={shul?.code} shulName={shul?.name} donationUrl={shul?.donationUrl} donationSettings={shul ?? undefined} schedule={schedule} loading={loading || (!error && scheduleLoading)} error={error || scheduleError} user={user} />
+              ) : loading ? <LoadingSkeleton page variant={isBrowsePage ? 'browse' : isShulSelectorPage ? 'shuls' : isUserReadingsPage || isGuestReadingsPage ? 'user-readings' : isUserSettingsPage ? 'user-settings' : isShulSettingsPage ? (authPath === '/shulSettings' ? 'settings' : 'shul-management') : isUserViewPage ? 'profile' : isShulPage ? 'shul' : isLaunchPage ? 'launch' : 'schedule'} />
+              : isGuestReadingsPage ? <GuestReadingsPage key={user?.id ?? "guest"} userId={user?.id} />
+              : isBrowsePage ? <BrowseShulsPage key={user?.id ?? "guest"} userId={user?.id} />
               : isShulSelectorPage && user ? <ShulSelectorPage user={user} onSelected={changeShul} />
               : isUserReadingsPage && user ? <UserReadings key={viewedUserId || user.id} user={user}
                   userId={viewedUserId || user.id} onReadingCancelled={handleReadingCancelled} {...readingStars} />
@@ -212,7 +225,18 @@ function App() {
                   shulPictureUrl={shul.pictureUrl} shulSettings={shul.settings}
                   loading={scheduleLoading} error={scheduleError}
                   currentUserId={viewingOwnShul ? user?.id : undefined} onReadingCancelled={handleReadingCancelled}
-                  {...(viewingOwnShul ? readingStars : {})} />
+                  {...(!user ? { starredReadings: guestMemory.stars, starError: guestStarError,
+                    onReadingStarred: async (target, starred) => {
+                        const targetShul = target.shulId ?? shul.id;
+                        const reading = schedule.find(item => item.dateString === target.dateString && item.desc === target.desc);
+                        const snapshot = { ...target, shulId: targetShul, shulName: shul.name, gregDate: reading?.gregDate,
+                            hDate: reading?.hDate, psukim: reading?.psukim[target.aliyah - 1], verseCount: reading?.verseCounts[target.aliyah - 1] };
+                        if (!updateGuestMemory(memory => ({ ...memory, stars: [...memory.stars.filter(item => readingKey(item) !== readingKey(snapshot)), ...(starred ? [snapshot] : [])].slice(-200) }))) {
+                            setGuestStarError('This browser could not save your star.');
+                            throw new Error('This browser could not save your star.');
+                        }
+                        setGuestStarError('');
+                    } } : viewingOwnShul ? readingStars : {})} localMemory={!user} />
               : <main className="page-message"><h1>Page not found</h1><a href="/">Go to Launchpad</a></main>}
             </div>
         </div>

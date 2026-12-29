@@ -551,7 +551,7 @@ export function createApp(database, {
     }));
 
     // The registration URL renders a page in the React app, including on refresh.
-    app.get(["/browse", "/browse/", "/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shuls", "/shuls/", "/shulManagement", "/shulManagement/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
+    app.get(["/browse", "/browse/", "/guest-readings", "/guest-readings/", "/schedule", "/schedule/", "/registration", "/registration/", "/shul", "/shul/", "/shuls", "/shuls/", "/shulManagement", "/shulManagement/", "/shulSettings", "/shulSettings/", "/userSettings", "/userSettings/", "/userView", "/userView/", "/userReadings", "/userReadings/", "/signin", "/signin/", "/signup", "/signup/"], (req, res) => {
         res.sendFile(fileURLToPath(new URL("../frontend/dist/index.html", import.meta.url)), {
             headers: { 'Cache-Control': 'no-store' },
         });

@@ -5,6 +5,7 @@ import { userTitles } from '../../../interfaces/titles.mts';
 import type { User } from '../../../interfaces/user.mts';
 import { ShulRegistrationReview } from '../Components/shulRegistrationReview.tsx';
 import { clearShulRegistrationDraft, loadShulRegistrationDraft, saveShulRegistrationDraft } from '../shulRegistrationDraft.ts';
+import { useGuestMemory } from '../useGuestMemory.ts';
 
 function authReturnPath(value: string | null): string {
     if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
@@ -23,6 +24,7 @@ export function AuthPage({ mode, inline }: { mode: 'signin' | 'signup'; inline?:
     shulName?: string;
 } }) {
     const signup = mode === 'signup';
+    const guestMemory = useGuestMemory();
     const newShul = !inline && signup && new URLSearchParams(window.location.search).get('shul') === 'new';
     const existingAccount = newShul && new URLSearchParams(window.location.search).get('account') === 'existing';
     const reviewingShul = existingAccount && new URLSearchParams(window.location.search).get('step') === 'review';
@@ -222,7 +224,9 @@ export function AuthPage({ mode, inline }: { mode: 'signin' | 'signup'; inline?:
                     {error && <p className="auth-error" role="alert">{error}</p>}
                     <button className="auth-submit" type="submit">{busy ? newShul ? 'Registering Shul…' : signup ? 'Creating Account…' : 'Signing In…' : existingAccount ? 'Continue to Review' : newShul ? 'Register Shul & Create Account' : signup ? 'Create Account' : 'Sign In'}</button>
                     {!signup && !newShul && <p className="auth-switch">New to Gabbai? <a href={otherUrl} onClick={switchMode}>Create an account</a></p>}
-                    {!inline && !newShul && <div className="auth-guest-browse"><a href="/browse">Browse as Guest</a><span>View a shul’s schedule and page without an account.</span></div>}
+                    {!inline && !newShul && <div className="auth-guest-browse"><a href="/browse">Browse as Guest</a><span>View a shul’s schedule and page without an account.</span>
+                        {(guestMemory.readings.length > 0 || guestMemory.stars.length > 0) && <a href="/guest-readings">My Readings on This Browser</a>}
+                    </div>}
                     {!inline && !signup && demoAvailable && <div className="auth-demo-signin">
                         <span>Explore with the demo account</span>
                         <button type="button" className="auth-demo-button" onClick={() => { void signinDemo(); }}>

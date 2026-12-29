@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StarredReading, UserReading } from '../../interfaces/user.mts';
+import { updateGuestMemory } from './guestMemory.ts';
 
 export type StarTarget = UserReading & { shulId?: string };
 export interface ReadingStarActions {
@@ -30,6 +31,10 @@ export function useStarredReadings(userId?: string, shulId?: string): ReadingSta
             });
         return () => controller.abort();
     }, [userId]);
+
+    useEffect(() => {
+        if (userId && readings) updateGuestMemory(memory => ({ ...memory, stars: readings.slice(0, 200) }), undefined, userId);
+    }, [userId, readings]);
 
     async function onReadingStarred(reading: StarTarget, starred: boolean): Promise<void> {
         if (!userId || !readings) throw new Error('Your starred readings are not loaded. Refresh and try again.');
