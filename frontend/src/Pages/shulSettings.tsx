@@ -749,21 +749,8 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
 
     return (
         <div ref={page} className="account-page" tabIndex={-1}>
-            <header className="account-page-header">
-                <div>
-                    <h1>{view === 'management' ? 'Shul Management' : 'Shul Settings'}</h1>
-                    <p>{view === 'management' ? 'Manage reading assignments, featured events, and your congregation.' : 'Set your shul’s details, reading traditions, and communication preferences.'}</p>
-                </div>
-            </header>
-
             <main className="account-page-content">
-                <div className={`shul-admin-switch${view === 'settings' ? ' shul-admin-switch-settings' : ''}`} role="group" aria-label="Shul administration view">
-                    <button type="button" aria-pressed={view === 'management'} onClick={() => switchView('management')}>Shul Management</button>
-                    <button type="button" aria-pressed={view === 'settings'} onClick={() => switchView('settings')}>Shul Settings</button>
-                </div>
-                <ShulSettingsNavigation key={view} view={view} />
-                <div className="account-page-sections">
-                    <div className="shul-admin-view" hidden={view !== 'settings'}>
+                <div className="account-page-sections shul-admin-summary">
                     <aside className="summary-card" aria-label="Published shul information">
                         <div className="summary-card-heading shul-profile-heading">
                             <ProfilePicture src={shul.pictureUrl} name={shul.name} square />
@@ -799,7 +786,20 @@ export default function ShulSettings({ shul, currentUserId, onSaved, schedule, s
                             </div>
                         </div>
                     </aside>
-
+                </div>
+                <div className={`shul-admin-switch${view === 'settings' ? ' shul-admin-switch-settings' : ''}`} role="group" aria-label="Shul administration view">
+                    <button type="button" aria-pressed={view === 'management'} onClick={() => switchView('management')}>Shul Management</button>
+                    <button type="button" aria-pressed={view === 'settings'} onClick={() => switchView('settings')}>Shul Settings</button>
+                </div>
+                <header className="account-page-header">
+                    <div>
+                        <h1>{view === 'management' ? 'Shul Management' : 'Shul Settings'}</h1>
+                        <p>{view === 'management' ? 'Manage reading assignments, featured events, and your congregation.' : 'Set your shul’s details, reading traditions, and communication preferences.'}</p>
+                    </div>
+                </header>
+                <ShulSettingsNavigation key={view} view={view} />
+                <div className="account-page-sections">
+                    <div className="shul-admin-view" hidden={view !== 'settings'}>
                     <section className="content-panel" aria-labelledby="shul-info-heading">
                         <div className="settings-section-header">
                             <div><h2 id="shul-info-heading">Shul Information</h2><p>Keep your congregation’s contact details up to date.</p></div>

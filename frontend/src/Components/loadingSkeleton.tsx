@@ -209,7 +209,11 @@ function AnalyticsPlaceholder() {
 
 function Administration({ management }: { management: boolean }) {
     return <div className="account-page-content">
+        <div className="account-page-sections shul-admin-summary"><Profile /></div>
         <div className="skeleton-admin-switch"><Block className="skeleton-input" /><Block className="skeleton-input" /></div>
+        <div className="skeleton-page-heading account-page-header">
+            <div className="skeleton-card-content"><Block width="240px" className="skeleton-page-title" /><Block width="320px" /></div>
+        </div>
         <div className="skeleton-admin-navigation">{Array.from({ length: management ? 5 : 4 }, (_, index) => <Block className="skeleton-input" key={index} />)}</div>
         <div className="account-page-sections">
             {management ? <>
@@ -226,7 +230,7 @@ function Administration({ management }: { management: boolean }) {
                     <Block width="38px" className="skeleton-toggle" /><div className="donation-highlight-preview"><div className="shul-event-card skeleton-card-content"><Block width="80%" /><Block /><Block width="90%" /></div></div>
                     <Block width="38px" className="skeleton-toggle" /><DonationBanner /><Block className="skeleton-change-log" />
                 </div>
-            </> : <><Profile /><FormPanel /><FormPanel fields={8} />
+            </> : <><FormPanel /><FormPanel fields={8} />
                 <div className="content-panel skeleton-form"><Block width="220px" className="skeleton-title" /><Notifications /></div>
                 <div className="content-panel skeleton-form"><Block width="180px" className="skeleton-title" /><Block width="85%" /><Block width="150px" className="skeleton-input" /></div>
             </>}
@@ -308,11 +312,11 @@ export function LoadingSkeleton({ variant = 'schedule', page = false, showDonati
         role="status" aria-label={`Loading ${label}`} aria-busy="true">
         <span className="visually-hidden">Loading {label}…</span>
         <div aria-hidden="true">
-            {page && variant !== 'shul' && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
+            {page && !['shul', 'settings', 'shul-management'].includes(variant) && <div className={`skeleton-page-heading${settingsPage ? ' account-page-header' : ''}`}>
                 <div className="skeleton-card-content">
                     {['profile', 'user-settings'].includes(variant) && <Block width="140px" className="skeleton-label" />}
                     <Block width="240px" className="skeleton-page-title" />
-                    {['user-settings', 'settings', 'shul-management'].includes(variant) && <Block width="320px" />}
+                    {variant === 'user-settings' && <Block width="320px" />}
                 </div>
             </div>}
             {variant === 'browse' ? <LoadingSkeleton page variant="browse" /> : variant === 'shuls' ? <LoadingSkeleton page variant="shuls" /> : variant === 'launch' ? <><UpcomingReadings /><Highlights /></> : variant === 'shul' ? <ShulInformation /> : variant === 'highlights' ? <Highlights /> : variant === 'events' ? <Events />
