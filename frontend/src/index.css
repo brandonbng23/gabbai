@@ -1887,6 +1887,27 @@ h4 {
     font-weight: 700;
 }
 
+.aliyah-verse-range a,
+.aliyah-verse-range-hover a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.aliyah-verse-range .link-icon,
+.aliyah-verse-range-hover .link-icon {
+    width: 1em;
+    height: 1em;
+    margin-right: 5px;
+    vertical-align: -0.125em;
+}
+
+/* The icon has no font weight, so outline it to match the bold hover text. */
+.aliyah-verse-range-hover .link-icon {
+    stroke: currentColor;
+    stroke-width: 30;
+    stroke-linejoin: round;
+}
+
 .aliyah-verse-count,
 .aliyah-verse-count-hover {
     font-size: 16.5px;
