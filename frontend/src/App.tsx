@@ -1,4 +1,5 @@
 import { AuthPage } from "./Pages/auth.tsx"
+import HomePage from './Pages/home.tsx';
 import { NoShul } from './Pages/noShul.tsx';
 import Navbar from "./Components/navbar.tsx"
 import Aside from "./Components/aside.tsx"
@@ -91,6 +92,7 @@ function App() {
     const isMessagesPage = window.location.pathname.replace(/\/$/, '') === '/messages';
     const authPath = window.location.pathname.replace(/\/$/, '');
     const isAuthPage = authPath === '/signin' || authPath === '/signup';
+    const isHomePage = authPath === '/home';
     const isDefaultPage = authPath === '' || authPath === '/index.html';
     const isLaunchPage = isDefaultPage;
     const isSchedulePage = authPath === '/schedule';
@@ -119,7 +121,7 @@ function App() {
                 const currentUser = await getCurrentUser(controller.signal);
                 if (controller.signal.aborted) return;
                 setUser(currentUser && withPendingPortions(currentUser));
-                if (isAuthPage || isShulSelectorPage || isBrowsePage || isGuestPage) return;
+                if (isHomePage || isAuthPage || isShulSelectorPage || isBrowsePage || isGuestPage) return;
                 const requestedShul = needsSchedule || isShulPage || isRegistrationPage
                     ? new URLSearchParams(window.location.search).get('shul') : null;
                 const selected = requestedShul || currentUser?.shulId;
@@ -149,7 +151,7 @@ function App() {
         }
         void load();
         return () => controller.abort();
-    }, [isAuthPage, isRegistrationPage, needsSchedule, isShulPage, isShulSelectorPage, isBrowsePage, isGuestPage, shulSelectionVersion]);
+    }, [isHomePage, isAuthPage, isRegistrationPage, needsSchedule, isShulPage, isShulSelectorPage, isBrowsePage, isGuestPage, shulSelectionVersion]);
 
     const shulId = shul?.id;
     const viewingOwnShul = Boolean(shulId && user?.shulId === shulId);
@@ -203,6 +205,7 @@ function App() {
             hDate: reading?.hDate, psukim: reading?.psukim[target.aliyah - 1], verseCount: reading?.verseCounts[target.aliyah - 1] };
     }
 
+    if (isHomePage) return <HomePage user={user} loading={loading} />;
     if (isAuthPage) return <AuthPage key={authPath} mode={authPath === '/signup' ? 'signup' : 'signin'} />;
     if (!loading && !error && !user && !isRegistrationPage && !isBrowsePage && !isGuestPage
         && (!shul || isUserSettingsPage || isShulSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage)) return <AuthPage mode="signin" />;

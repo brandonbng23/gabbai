@@ -56,7 +56,7 @@ async function setup(t, options = {}) {
 
 test('app documents disable HTTP caching so history navigation revalidates sessions', async t => {
     const { request } = await setup(t);
-    for (const path of ['/', '/index.html', '/schedule', '/schedule/', '/shuls', '/shuls/', '/browse', '/browse/', '/guest-readings', '/guest-readings/', '/guest-preferences', '/guest-preferences/', '/signin', '/userSettings', '/userView?user=example', '/userReadings', '/userReadings/']) {
+    for (const path of ['/', '/index.html', '/schedule', '/schedule/', '/shuls', '/shuls/', '/home', '/home/', '/browse', '/browse/', '/guest-readings', '/guest-readings/', '/guest-preferences', '/guest-preferences/', '/signin', '/userSettings', '/userView?user=example', '/userReadings', '/userReadings/']) {
         const response = await request(path);
         assert.equal(response.status, 200, path);
         assert.equal(response.headers.get('cache-control'), 'no-store', path);
