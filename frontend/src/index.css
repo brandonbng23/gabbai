@@ -7814,11 +7814,6 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 
 /* Public marketing page at /home. */
 .home-page { min-height: 100dvh; display: flex; flex-direction: column; }
-.home-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; padding: 0 clamp(16px, 4vw, 48px); }
-.home-header .navbar-brand { padding-left: 0; }
-.home-header-link { color: var(--text-primary); font: 500 14px/1.5 Inter, sans-serif; text-decoration: none; }
-.home-header-link:hover { color: var(--text-accent); }
-.home-header-link:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 4px; border-radius: 2px; }
 .home-content { flex: 1; width: 100%; padding-top: 65px; background: var(--surface-page); zoom: var(--text-zoom, 1); }
 .home-page > .footer { --footer-sidebar-width: 0px; }
 .home-page .footer-text { color: light-dark(#343238, #dedce3); }

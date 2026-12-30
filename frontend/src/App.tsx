@@ -206,6 +206,8 @@ function App() {
     }
 
     if (isHomePage) return <HomePage user={user} loading={loading} />;
+    // Visitors start on the home page. Members, and links to a particular shul, open the Launchpad.
+    if (isDefaultPage && !loading && !error && !user && !new URLSearchParams(window.location.search).get('shul')) return <HomePage user={null} loading={false} />;
     if (isAuthPage) return <AuthPage key={authPath} mode={authPath === '/signup' ? 'signup' : 'signin'} />;
     if (!loading && !error && !user && !isRegistrationPage && !isBrowsePage && !isGuestPage
         && (!shul || isUserSettingsPage || isShulSettingsPage || isUserViewPage || isUserReadingsPage || isMessagesPage)) return <AuthPage mode="signin" />;
