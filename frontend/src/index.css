@@ -5440,11 +5440,14 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
     filter: none;
 }
 .reading-star-button[aria-pressed="true"] {
-    color: light-dark(#6c4400, #ffd166);
+    color: #ffd166;
 }
 .reading-star-button:hover:not(:disabled) {
     background: light-dark(#1f222711, #ffffff15);
     color: light-dark(#5f3b00, #ffe09a);
+}
+.reading-star-button[aria-pressed="true"]:hover:not(:disabled) {
+    color: light-dark(#ffd166, #ffe09a);
 }
 .reading-star-button:focus-visible {
     outline: 2px solid light-dark(#a97f00, #ffd166);
@@ -5634,11 +5637,12 @@ html:has(.content-window-schedule), body:has(.content-window-schedule) {
 }
 .schedule-starred-filter svg { width: 22px; height: 22px; }
 .schedule-page .schedule-starred-filter[aria-pressed="true"] {
-    color: light-dark(#6c4400, #ffd166);
+    color: #ffd166;
     border-color: light-dark(#a97f00, #ffd166);
     background: light-dark(#74490015, #ffd16615);
 }
 .schedule-page .schedule-starred-filter:hover:not(:disabled) { color: light-dark(#5f3b00, #ffe09a); background: light-dark(#74490020, #ffd16620); }
+.schedule-page .schedule-starred-filter[aria-pressed="true"]:hover:not(:disabled) { color: light-dark(#ffd166, #ffe09a); }
 .schedule-page .schedule-starred-filter:disabled {
     opacity: .5;
     cursor: not-allowed;
